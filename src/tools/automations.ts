@@ -1,0 +1,109 @@
+import { z } from "zod";
+import { defineTool } from "./types.js";
+import { dryRunArg, dryRunQuery, idArg, idempotencyKey, pageArgs } from "./shared.js";
+
+const exportArgs = {
+  workflow: z
+    .record(z.string(), z.unknown())
+    .describe(
+      'The automation as an export: { format: "senlo.workflow", version: 1, name, settings, nodes: [{ id, type, data }], edges: [{ id, source, target, sourceHandle }] }. Email steps name their trigger in data.emailRef. See get_guide.',
+    ),
+  name: z.string().min(1).max(255).optional().describe("Overrides the export's name."),
+  emails: z
+    .record(z.string(), z.number().int().positive().nullable())
+    .optional()
+    .describe("A trigger id per emailRef, for emails whose trigger has another name in this workspace."),
+};
+
+/** A run is over in these states; anything else is still going. */
+const FINISHED = new Set(["COMPLETED", "CANCELLED", "FAILED"]);
+
+export const automationTools = [
+  defineTool({
+    name: "list_automations",
+    title: "List automations",
+    description: "The workspace's automations, newest first, with their status (DRAFT, ACTIVE, PAUSED).",
+    inputSchema: z.object(pageArgs),
+    annotations: { readOnlyHint: true, openWorldHint: false },
+    run: ({ limit, cursor }, { api }) => api.get("/api/v1/automations", { limit, cursor }),
+  }),
+
+  defineTool({
+    name: "get_automation",
+    title: "Get an automation",
+    description: "One automation and its draft as an export (workflow): the graph and settings, to read or change.",
+    inputSchema: z.object({ id: idArg("automation") }),
+    annotations: { readOnlyHint: true, openWorldHint: false },
+    run: ({ id }, { api }) => api.get(`/api/v1/automations/${id}`),
+  }),
+
+  defineTool({
+    name: "create_automation",
+    title: "Create an automation",
+    description:
+      "Creates a DRAFT automation from an export; it does not run until set_automation_status live. Every email step must resolve to a trigger of the workspace (by emailRef name, or by emails). Check with dry_run: true. Errors name steps by the ids you sent (nodes.<id>).",
+    inputSchema: z.object({ ...exportArgs, dry_run: dryRunArg }),
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    run: async ({ dry_run, ...body }, { api }) =>
+      api.request("POST", "/api/v1/automations", {
+        body,
+        query: dryRunQuery(dry_run),
+        idempotencyKey: dry_run ? undefined : await idempotencyKey("create_automation", body),
+      }),
+  }),
+
+  defineTool({
+    name: "update_automation",
+    title: "Replace an automation's draft",
+    description:
+      "Replaces the graph, settings and name with an export (get_automation first, change it, send it back); steps keep their ids and statistics. On a LIVE automation this publishes at once, so the graph must be complete; set it paused first to keep an incomplete draft. Check with dry_run: true.",
+    inputSchema: z.object({ id: idArg("automation"), ...exportArgs, dry_run: dryRunArg }),
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    run: ({ id, dry_run, ...body }, { api }) =>
+      api.request("PUT", `/api/v1/automations/${id}`, { body, query: dryRunQuery(dry_run) }),
+  }),
+
+  defineTool({
+    name: "set_automation_status",
+    title: "Publish or pause an automation",
+    description:
+      "live: goes live with the builder's checks (a NOT_PUBLISHABLE error lists every reason it cannot). paused: no new runs start; runs in progress finish. Test with test_automation before going live.",
+    inputSchema: z.object({
+      id: idArg("automation"),
+      status: z.enum(["live", "paused"]),
+    }),
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    run: ({ id, status }, { api }) =>
+      api.request("POST", `/api/v1/automations/${id}/${status === "live" ? "publish" : "pause"}`),
+  }),
+
+  defineTool({
+    name: "test_automation",
+    title: "Test an automation",
+    description:
+      "Runs the saved draft once for a member of the organization (the contact is created if needed), from a sample event with payload. Delays are skipped, a wait for an event lasts at most 60 seconds, emails are real. Answers a run_id: call get_automation_run until finished is true.",
+    inputSchema: z.object({
+      id: idArg("automation"),
+      email: z.string().email().describe("A member's address; a refused one returns the allowed ones."),
+      payload: z.record(z.string(), z.unknown()).optional().describe("The trigger event's payload: what {{event.*}} reads."),
+    }),
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    run: async ({ id, ...body }, { api }) => {
+      const { runId } = await api.request<{ runId: number }>("POST", `/api/v1/automations/${id}/test-runs`, { body });
+      return { run_id: runId, next: "Call get_automation_run with this run_id until finished is true." };
+    },
+  }),
+
+  defineTool({
+    name: "get_automation_run",
+    title: "Check an automation run",
+    description:
+      "A run and its steps: each step's type, status and result. A FAILED step carries its error in result. finished is true once the run has ended.",
+    inputSchema: z.object({ run_id: z.number().int().positive() }),
+    annotations: { readOnlyHint: true, openWorldHint: false },
+    run: async ({ run_id }, { api }) => {
+      const run = await api.get<{ status: string }>(`/api/v1/automation-runs/${run_id}`);
+      return { ...run, finished: FINISHED.has(run.status) };
+    },
+  }),
+];
