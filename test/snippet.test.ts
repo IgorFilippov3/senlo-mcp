@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SNIPPET_LANGUAGES, sendSnippet } from "../src/tools/snippet.js";
+import { SNIPPET_LANGUAGES, eventSnippet, sendSnippet } from "../src/tools/snippet.js";
 import { data, fakeSenlo } from "./fake-senlo.js";
 import { connect } from "./harness.js";
 
@@ -47,13 +47,78 @@ describe("sendSnippet", () => {
   });
 });
 
+describe("eventSnippet", () => {
+  const payload = { plan: "pro", note: "it's" };
+
+  it.each(SNIPPET_LANGUAGES)("%s posts the event to /api/events on the public URL", (language) => {
+    const code = eventSnippet(language, "https://senlo.example", "user.signed_up", payload);
+    expect(code).toContain("https://senlo.example/api/events");
+    expect(code).toContain("user.signed_up");
+    expect(code).toContain("SENLO_API_KEY");
+    expect(code).toContain('"send" permission');
+    expect(code).not.toContain("/api/triggered");
+  });
+
+  it("javascript sends email, name and the payload", () => {
+    const code = eventSnippet("javascript", "https://s.test", "user.signed_up", payload);
+    expect(code).toContain('event: "user.signed_up",');
+    expect(code).toContain("email: user.email,");
+    expect(code).toContain('"plan": "pro"');
+  });
+
+  it("python, php and curl write the payload in their own syntax", () => {
+    expect(eventSnippet("python", "https://s.test", "e", { vip: true, x: null })).toContain('"payload": {"vip": True, "x": None}');
+    expect(eventSnippet("php", "https://s.test", "e", payload)).toContain("'payload' => ['plan' => 'pro', 'note' => 'it\\'s']");
+    const curl = eventSnippet("curl", "https://s.test", "e", payload);
+    expect(curl).toContain(`"note":"it'\\''s"`);
+    expect(curl).toContain('"email":"user@example.com"');
+  });
+});
+
 describe("get_send_snippet", () => {
+  it("writes the event code without calling Senlo", async () => {
+    const senlo = fakeSenlo();
+    const mcp = await connect(senlo.fetch);
+    const { data: result, isError } = await mcp.call("get_send_snippet", {
+      event: "user.signed_up",
+      payload: { plan: "pro" },
+      language: "javascript",
+    });
+    expect(isError).toBe(false);
+    expect(result).toMatchObject({ kind: "event", event: "user.signed_up", language: "javascript" });
+    expect(result?.code).toContain("https://senlo.example/api/events");
+    expect(senlo.calls).toHaveLength(0);
+    await mcp.close();
+  });
+
+  it("needs exactly one of trigger_id and event", async () => {
+    const senlo = fakeSenlo();
+    const mcp = await connect(senlo.fetch);
+    const both = await mcp.call("get_send_snippet", { trigger_id: 7, event: "x", language: "curl" });
+    const neither = await mcp.call("get_send_snippet", { language: "curl" });
+    expect(both.isError).toBe(true);
+    expect(neither.isError).toBe(true);
+    expect(neither.text).toContain("either trigger_id");
+    expect(senlo.calls).toHaveLength(0);
+    await mcp.close();
+  });
+
+  it("refuses an event name Senlo would refuse", async () => {
+    const mcp = await connect(fakeSenlo().fetch);
+    const failed = await mcp.client
+      .callTool({ name: "get_send_snippet", arguments: { event: "User Signed Up", language: "curl" } })
+      .then((r) => !!r.isError, () => true);
+    expect(failed).toBe(true);
+    await mcp.close();
+  });
+
   it("reads the trigger and writes the code for the public URL, not the API URL", async () => {
     const senlo = fakeSenlo({ "GET /api/v1/triggers/7": data(trigger) });
     const mcp = await connect(senlo.fetch);
     const { data: result } = await mcp.call("get_send_snippet", { trigger_id: 7, language: "python" });
 
     expect(result?.language).toBe("python");
+    expect(result?.kind).toBe("trigger");
     expect(result?.variables).toEqual(["userName", "vip", "note", "items"]);
     expect(result?.code).toContain("https://senlo.example/api/triggered");
     expect(result?.code).not.toContain("senlo.test");

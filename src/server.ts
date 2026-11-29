@@ -8,7 +8,7 @@ import { VERSION } from "./version.js";
 /** What clients show the model about this server before any tool is called. */
 export const INSTRUCTIONS = `Senlo sends the user's transactional email (password resets, receipts, onboarding) through their own email provider. With these tools you create the email templates, the triggers that send them from code, and automations, in the user's Senlo workspace.
 
-Start with get_guide: templates are design documents of rows, columns and blocks, never HTML. The usual order: create_template (dry_run first), preview_template, create_trigger with the template's variables, get_send_snippet for the user's code, send_test to check it in an inbox. Automations: create_automation, test_automation, get_automation_run, then set_automation_status live.
+Start with get_guide: templates are design documents of rows, columns and blocks, never HTML. The usual order: create_template (dry_run first), preview_template, create_trigger with the template's variables, get_send_snippet for the user's code, send_test to check it in an inbox. Automations: create_automation, test_automation, get_automation_run, then set_automation_status live once the user agrees; get_send_snippet with event gives the code that starts it.
 
 When a call fails, the error lists every invalid field with its path and a hint: fix exactly those and call again. Nothing can be deleted through these tools; tell the user to remove what is not needed in Senlo.`;
 

@@ -67,7 +67,7 @@ export const automationTools = [
     name: "set_automation_status",
     title: "Publish or pause an automation",
     description:
-      "live: goes live with the builder's checks (a NOT_PUBLISHABLE error lists every reason it cannot). paused: no new runs start; runs in progress finish. Test with test_automation before going live.",
+      "live: goes live with the builder's checks (a NOT_PUBLISHABLE error lists every reason it cannot); from then on it emails real contacts. Go live only when the user asked for it or confirms, and test with test_automation first. paused: no new runs start; runs in progress finish.",
     inputSchema: z.object({
       id: idArg("automation"),
       status: z.enum(["live", "paused"]),

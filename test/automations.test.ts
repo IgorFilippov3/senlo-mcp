@@ -57,6 +57,14 @@ describe("automation tools", () => {
     await mcp.close();
   });
 
+  it("set_automation_status tells the agent to go live only with the user's go-ahead", async () => {
+    const mcp = await connect(fakeSenlo().fetch);
+    const { tools } = await mcp.client.listTools();
+    const description = tools.find((t) => t.name === "set_automation_status")?.description ?? "";
+    expect(description).toContain("only when the user asked for it or confirms");
+    await mcp.close();
+  });
+
   it("set_automation_status maps live to publish and paused to pause", async () => {
     const senlo = fakeSenlo({
       "POST /api/v1/automations/3/publish": data({ ...automation, status: "ACTIVE" }),

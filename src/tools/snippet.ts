@@ -102,21 +102,123 @@ curl -X POST "${url}" \\
   }
 }
 
+/** Senlo's rule for event names, so a bad one fails here and not in the user's code. */
+const EVENT_NAME = /^[a-z0-9][a-z0-9_.:-]{0,63}$/;
+
+/** The code that sends an event, which starts the automations listening for it. */
+export function eventSnippet(
+  language: SnippetLanguage,
+  publicUrl: string,
+  event: string,
+  payload: Record<string, unknown>,
+): string {
+  const url = `${publicUrl}/api/events`;
+  const comment = `Starts the automations that wait for "${event}". SENLO_API_KEY is a key with the "send" permission.`;
+
+  switch (language) {
+    case "javascript":
+      return `// ${comment}
+const response = await fetch("${url}", {
+  method: "POST",
+  headers: {
+    Authorization: \`Bearer \${process.env.SENLO_API_KEY}\`,
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify({
+    event: "${event}",
+    email: user.email,
+    name: user.name,
+    payload: ${indent(JSON.stringify(payload, null, 2), 4)},
+  }),
+});
+if (!response.ok) throw new Error(\`Senlo: \${(await response.json()).error}\`);`;
+    case "python":
+      return `# ${comment}
+import os
+import requests
+
+response = requests.post(
+    "${url}",
+    headers={"Authorization": f"Bearer {os.environ['SENLO_API_KEY']}"},
+    json={
+        "event": "${event}",
+        "email": user.email,
+        "name": user.name,
+        "payload": ${python(payload)},
+    },
+    timeout=10,
+)
+response.raise_for_status()`;
+    case "php":
+      return `<?php
+// ${comment}
+$ch = curl_init('${url}');
+curl_setopt_array($ch, [
+    CURLOPT_POST => true,
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_HTTPHEADER => [
+        'Authorization: Bearer ' . getenv('SENLO_API_KEY'),
+        'Content-Type: application/json',
+    ],
+    CURLOPT_POSTFIELDS => json_encode([
+        'event' => '${event}',
+        'email' => $user->email,
+        'name' => $user->name,
+        'payload' => ${php(payload)},
+    ]),
+]);
+$response = curl_exec($ch);
+if (curl_getinfo($ch, CURLINFO_HTTP_CODE) >= 300) {
+    throw new RuntimeException('Senlo: ' . $response);
+}`;
+    case "curl": {
+      const body = { event, email: "user@example.com", name: "Ada", payload };
+      return `# ${comment}
+curl -X POST "${url}" \\
+  -H "Authorization: Bearer $SENLO_API_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '${JSON.stringify(body).replace(/'/g, "'\\''")}'`;
+    }
+  }
+}
+
 export const snippetTools = [
   defineTool({
     name: "get_send_snippet",
-    title: "Get the code that sends a trigger",
+    title: "Get the code that sends a trigger or an event",
     description:
-      "Code that sends a trigger from the user's app, in their language, with the trigger's variables (sample values to replace with real ones). The key it reads (SENLO_API_KEY) must have the send permission: it is the app's key, not the one this connection uses.",
+      "Code for the user's app, in their language. trigger_id: sends that trigger's email, with its variables (sample values to replace). event: sends an event, which starts the automations waiting for it; pass payload with the fields the automation's emails read as {{event.*}}. Give one of the two. The key the code reads (SENLO_API_KEY) must have the send permission: it is the app's key, not the one this connection uses.",
     inputSchema: z.object({
-      trigger_id: idArg("trigger"),
+      trigger_id: idArg("trigger").optional(),
+      event: z
+        .string()
+        .regex(EVENT_NAME, "lowercase letters, digits and _ . : -, starting with a letter or digit, 64 characters at most")
+        .optional()
+        .describe('The event an automation waits for, such as "user.signed_up".'),
+      payload: z
+        .record(z.string(), z.unknown())
+        .optional()
+        .describe("With event: sample fields for {{event.*}} in the automation's emails."),
       language: z.enum(SNIPPET_LANGUAGES).describe("The language of the user's backend."),
     }),
     annotations: { readOnlyHint: true, openWorldHint: false },
-    run: async ({ trigger_id, language }, { api, publicUrl }) => {
+    run: async ({ trigger_id, event, payload, language }, { api, publicUrl }) => {
+      if ((trigger_id === undefined) === (event === undefined)) {
+        throw new Error("Give either trigger_id (to send an email) or event (to start automations), not both and not neither.");
+      }
+      if (event !== undefined) {
+        return {
+          language,
+          kind: "event",
+          event,
+          code: eventSnippet(language, publicUrl, event, payload ?? {}),
+          note: "Send it where the event happens in the app (after sign-up, say). The contact is created or updated from email and name. The key needs the send permission.",
+        };
+      }
       const trigger = await api.get<Trigger>(`/api/v1/triggers/${trigger_id}`);
       return {
         language,
+        kind: "trigger",
         code: sendSnippet(language, publicUrl, trigger),
         variables: Object.keys(trigger.variablesSchema ?? {}),
         note: "Replace the sample values and the recipient with your app's. The key needs the send permission.",
