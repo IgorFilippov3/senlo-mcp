@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.2 - 2026-11-29
+
+### Fixed
+- **Event snippets pass contact attributes.** `get_send_snippet` with `event` takes `metadata` and writes it into the code, and its description tells the agent to look at which `{{contact.*}}` tags the automation's emails read. Without it, a snippet for a welcome automation sent only `name`, and an email greeting `{{contact.first_name}}` would have shown the tag as written.
+- **PHP snippets send empty `data`, `metadata` and `payload` as objects.** An empty PHP array encodes as a JSON array, which Senlo refuses where it expects an object.
+- **`send_test` no longer says a test counts toward a plan on a self-hosted instance.** Only Senlo Cloud has plans.
+
 ## 0.1.1 - 2026-11-29
 
 Fixes from the first runs of both scenarios on a self-hosted Senlo.

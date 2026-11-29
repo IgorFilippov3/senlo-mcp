@@ -101,6 +101,13 @@ describe("template tools", () => {
     await mcp.close();
   });
 
+  it("send_test does not promise a plan limit on a self-hosted instance", async () => {
+    const mcp = await connect(fakeSenlo().fetch);
+    const { tools } = await mcp.client.listTools();
+    expect(tools.find((t) => t.name === "send_test")?.description).toContain("on Senlo Cloud it counts toward the plan");
+    await mcp.close();
+  });
+
   it("send_test posts to the template's test-send without an Idempotency-Key", async () => {
     const senlo = fakeSenlo({
       "POST /api/v1/templates/5/test-send": data({ sent: true, to: "me@acme.test", messageId: "m1" }),

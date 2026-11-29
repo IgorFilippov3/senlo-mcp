@@ -20,6 +20,9 @@ function php(value: unknown): string {
   if (typeof value === "number" || typeof value === "boolean") return JSON.stringify(value);
   if (Array.isArray(value)) return `[${value.map(php).join(", ")}]`;
   const entries = Object.entries(value as Record<string, unknown>).map(([k, v]) => `${php(k)} => ${php(v)}`);
+  // An empty PHP array encodes as a JSON array, which Senlo refuses where it
+  // expects an object; an empty object has to be one in PHP too.
+  if (entries.length === 0) return "(object) []";
   return `[${entries.join(", ")}]`;
 }
 
@@ -111,6 +114,7 @@ export function eventSnippet(
   publicUrl: string,
   event: string,
   payload: Record<string, unknown>,
+  metadata: Record<string, unknown> = {},
 ): string {
   const url = `${publicUrl}/api/events`;
   const comment = `Starts the automations that wait for "${event}". SENLO_API_KEY is a key with the "send" permission.`;
@@ -128,6 +132,7 @@ const response = await fetch("${url}", {
     event: "${event}",
     email: user.email,
     name: user.name,
+    metadata: ${indent(JSON.stringify(metadata, null, 2), 4)},
     payload: ${indent(JSON.stringify(payload, null, 2), 4)},
   }),
 });
@@ -144,6 +149,7 @@ response = requests.post(
         "event": "${event}",
         "email": user.email,
         "name": user.name,
+        "metadata": ${python(metadata)},
         "payload": ${python(payload)},
     },
     timeout=10,
@@ -164,6 +170,7 @@ curl_setopt_array($ch, [
         'event' => '${event}',
         'email' => $user->email,
         'name' => $user->name,
+        'metadata' => ${php(metadata)},
         'payload' => ${php(payload)},
     ]),
 ]);
@@ -172,7 +179,7 @@ if (curl_getinfo($ch, CURLINFO_HTTP_CODE) >= 300) {
     throw new RuntimeException('Senlo: ' . $response);
 }`;
     case "curl": {
-      const body = { event, email: "user@example.com", name: "Ada", payload };
+      const body = { event, email: "user@example.com", name: "Ada", metadata, payload };
       return `# ${comment}
 curl -X POST "${url}" \\
   -H "Authorization: Bearer $SENLO_API_KEY" \\
@@ -187,7 +194,7 @@ export const snippetTools = [
     name: "get_send_snippet",
     title: "Get the code that sends a trigger or an event",
     description:
-      "Code for the user's app, in their language. trigger_id: sends that trigger's email, with its variables (sample values to replace). event: sends an event, which starts the automations waiting for it; pass payload with the fields the automation's emails read as {{event.*}}. Give one of the two. The key the code reads (SENLO_API_KEY) must have the send permission: it is the app's key, not the one this connection uses.",
+      "Code for the user's app, in their language. trigger_id: sends that trigger's email, with its variables (sample values to replace). event: sends an event, which starts the automations waiting for it. Before an event snippet, read the automation's emails (get_automation, then each email step's trigger and its template with get_trigger and get_template): pass metadata with the contact attributes they read as {{contact.<attribute>}} (first_name, plan...), and payload with the fields they read as {{event.<field>}}; a tag without a value shows as written. Give one of trigger_id and event. The key the code reads (SENLO_API_KEY) must have the send permission: it is the app's key, not the one this connection uses.",
     inputSchema: z.object({
       trigger_id: idArg("trigger").optional(),
       event: z
@@ -195,6 +202,10 @@ export const snippetTools = [
         .regex(EVENT_NAME, "lowercase letters, digits and _ . : -, starting with a letter or digit, 64 characters at most")
         .optional()
         .describe('The event an automation waits for, such as "user.signed_up".'),
+      metadata: z
+        .record(z.string(), z.unknown())
+        .optional()
+        .describe('With event: contact attributes, stored on the contact, for {{contact.<attribute>}} in the emails: { "first_name": "Ada" }. Not name or email, which have their own fields.'),
       payload: z
         .record(z.string(), z.unknown())
         .optional()
@@ -202,7 +213,7 @@ export const snippetTools = [
       language: z.enum(SNIPPET_LANGUAGES).describe("The language of the user's backend."),
     }),
     annotations: { readOnlyHint: true, openWorldHint: false },
-    run: async ({ trigger_id, event, payload, language }, { api, publicUrl }) => {
+    run: async ({ trigger_id, event, metadata, payload, language }, { api, publicUrl }) => {
       if ((trigger_id === undefined) === (event === undefined)) {
         throw new Error("Give either trigger_id (to send an email) or event (to start automations), not both and not neither.");
       }
@@ -211,8 +222,8 @@ export const snippetTools = [
           language,
           kind: "event",
           event,
-          code: eventSnippet(language, publicUrl, event, payload ?? {}),
-          note: "Send it where the event happens in the app (after sign-up, say). The contact is created or updated from email and name. The key needs the send permission.",
+          code: eventSnippet(language, publicUrl, event, payload ?? {}, metadata ?? {}),
+          note: "Send it where the event happens in the app (after sign-up, say). The contact is created or updated from email, name and metadata; replace the sample values with the app's. The key needs the send permission.",
         };
       }
       const trigger = await api.get<Trigger>(`/api/v1/triggers/${trigger_id}`);

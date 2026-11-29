@@ -93,7 +93,7 @@ export const templateTools = [
     name: "send_test",
     title: "Send a test email",
     description:
-      "Sends the saved template now, through the workspace's email provider, to a member of the workspace's organization (self-hosted: its owner). Any other address is refused, with the allowed ones in the error. This is a real email and counts toward the plan.",
+      "Sends the saved template now, through the workspace's email provider, to a member of the workspace's organization (self-hosted: its owner). Any other address is refused, with the allowed ones in the error. This is a real email; on Senlo Cloud it counts toward the plan.",
     inputSchema: z.object({
       template_id: idArg("template"),
       to: z.string().email().describe("A member's address; whoami does not list them, a refused address returns the allowed ones."),

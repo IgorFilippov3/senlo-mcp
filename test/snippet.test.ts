@@ -45,6 +45,11 @@ describe("sendSnippet", () => {
     const code = sendSnippet("javascript", "https://s.test", { id: 1, name: "T", variablesSchema: null });
     expect(code).toContain("data: {},");
   });
+
+  it("php sends empty data as an object, not an array", () => {
+    const code = sendSnippet("php", "https://s.test", { id: 1, name: "T", variablesSchema: null });
+    expect(code).toContain("'data' => (object) [],");
+  });
 });
 
 describe("eventSnippet", () => {
@@ -59,11 +64,21 @@ describe("eventSnippet", () => {
     expect(code).not.toContain("/api/triggered");
   });
 
-  it("javascript sends email, name and the payload", () => {
-    const code = eventSnippet("javascript", "https://s.test", "user.signed_up", payload);
+  it("javascript sends email, name, metadata and the payload", () => {
+    const code = eventSnippet("javascript", "https://s.test", "user.signed_up", payload, { first_name: "Ada" });
     expect(code).toContain('event: "user.signed_up",');
     expect(code).toContain("email: user.email,");
+    expect(code).toContain('"first_name": "Ada"');
     expect(code).toContain('"plan": "pro"');
+    expect(code.indexOf("metadata:")).toBeLessThan(code.indexOf("payload:"));
+  });
+
+  it("always has a metadata field, empty when there is nothing to pass", () => {
+    expect(eventSnippet("javascript", "https://s.test", "e", {})).toContain("metadata: {},");
+    expect(eventSnippet("python", "https://s.test", "e", {})).toContain('"metadata": {},');
+    // An empty PHP array would encode as a JSON array, which Senlo refuses.
+    expect(eventSnippet("php", "https://s.test", "e", {})).toContain("'metadata' => (object) [],");
+    expect(eventSnippet("curl", "https://s.test", "e", {})).toContain('"metadata":{}');
   });
 
   it("python, php and curl write the payload in their own syntax", () => {
@@ -76,17 +91,27 @@ describe("eventSnippet", () => {
 });
 
 describe("get_send_snippet", () => {
+  it("tells the agent to pass the contact attributes the emails read", async () => {
+    const mcp = await connect(fakeSenlo().fetch);
+    const { tools } = await mcp.client.listTools();
+    const description = tools.find((t) => t.name === "get_send_snippet")?.description ?? "";
+    expect(description).toContain("pass metadata with the contact attributes they read as {{contact.<attribute>}}");
+    await mcp.close();
+  });
+
   it("writes the event code without calling Senlo", async () => {
     const senlo = fakeSenlo();
     const mcp = await connect(senlo.fetch);
     const { data: result, isError } = await mcp.call("get_send_snippet", {
       event: "user.signed_up",
+      metadata: { first_name: "Ada" },
       payload: { plan: "pro" },
       language: "javascript",
     });
     expect(isError).toBe(false);
     expect(result).toMatchObject({ kind: "event", event: "user.signed_up", language: "javascript" });
     expect(result?.code).toContain("https://senlo.example/api/events");
+    expect(result?.code).toContain('"first_name": "Ada"');
     expect(senlo.calls).toHaveLength(0);
     await mcp.close();
   });
