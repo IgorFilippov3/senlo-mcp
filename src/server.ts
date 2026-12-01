@@ -1,5 +1,22 @@
-import { McpServer, createMcpHandler, originValidationResponse } from "@modelcontextprotocol/server";
+import {
+  McpServer,
+  OAuthError,
+  OAuthErrorCode,
+  bearerAuthChallengeResponse,
+  createMcpHandler,
+  originValidationResponse,
+  verifyBearerToken,
+} from "@modelcontextprotocol/server";
+import type { JWTVerifyGetKey } from "jose";
 import type { SenloMcpConfig } from "./config.js";
+import {
+  OAUTH_TOKEN,
+  createJwtVerifier,
+  isApiKey,
+  protectedResourceMetadata,
+  protectedResourcePaths,
+  resourceMetadataUrl,
+} from "./oauth.js";
 import { SenloClient } from "./senlo-client.js";
 import { fail, ok } from "./tool-result.js";
 import { TOOLS, type ToolContext } from "./tools/index.js";
@@ -39,8 +56,19 @@ export function createSenloMcpServer(ctx: ToolContext): McpServer {
 export interface SenloMcpHandlerOptions {
   /** How the server calls Senlo; for tests. Default: the global `fetch`. */
   fetch?: typeof fetch;
+  /** The authorization server's signing keys; for tests. Default: its JWKS over HTTP. */
+  jwks?: JWTVerifyGetKey;
   onerror?: (error: Error) => void;
+  /** Called with the non-secret claims of every accepted OAuth token (debug logging). */
+  onTokenAccepted?: (claims: Record<string, unknown>) => void;
 }
+
+/** Public discovery documents: any origin may read them (browser-based clients such as the MCP Inspector). */
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, OPTIONS",
+  "Access-Control-Allow-Headers": "*",
+};
 
 const json = (status: number, body: unknown, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", ...headers } });
@@ -53,25 +81,50 @@ function bearer(request: Request): string | null {
 
 /**
  * The whole server as a web-standard handler: `GET /health`, and the MCP
- * endpoint at `config.path`. Every MCP request needs a bearer token (a
- * Senlo API key with the manage permission); the server does not check it,
- * it calls Senlo with it, and Senlo decides. Requests from a browser origin
- * not in `config.allowedOrigins` are refused.
+ * endpoint at `config.path`. Every MCP request needs a bearer token.
+ *
+ * - A Senlo API key (`snl_...`, with the manage permission) goes to Senlo
+ *   unchecked; Senlo decides.
+ * - With `config.oauth`, any other token must be a valid access token from
+ *   the authorization server; a missing or bad one gets 401 with
+ *   `WWW-Authenticate: Bearer ... resource_metadata="..."`, which is how a
+ *   client finds where to sign in and when to refresh. The discovery
+ *   document is served at `/.well-known/oauth-protected-resource` (bare and
+ *   with the MCP path). A checked token goes to Senlo with `Senlo-Mcp-Secret`.
+ *
+ * Requests from a browser origin not in `config.allowedOrigins` are refused.
  */
 export function createSenloMcpHandler(config: SenloMcpConfig, options: SenloMcpHandlerOptions = {}) {
   const mcp = createMcpHandler(
     ({ authInfo }) =>
       createSenloMcpServer({
-        api: new SenloClient({ baseUrl: config.apiUrl, token: authInfo?.token ?? "", fetch: options.fetch }),
+        api: new SenloClient({
+          baseUrl: config.apiUrl,
+          token: authInfo?.token ?? "",
+          mcpSecret: authInfo?.extra?.kind === OAUTH_TOKEN ? config.oauth?.mcpSecret : undefined,
+          fetch: options.fetch,
+        }),
         publicUrl: config.publicUrl,
       }),
     { onerror: options.onerror },
   );
 
+  const oauth = config.oauth;
+  const verifier = oauth ? createJwtVerifier(oauth, options.jwks) : null;
+  const metadataPaths = oauth ? protectedResourcePaths(oauth) : [];
+  const challengeUrl = oauth ? resourceMetadataUrl(oauth) : undefined;
+
   const fetchHandler = async (request: Request): Promise<Response> => {
     const { pathname } = new URL(request.url);
 
     if (pathname === "/health") return json(200, { ok: true, version: VERSION });
+    if (oauth && metadataPaths.includes(pathname)) {
+      if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
+      if (request.method !== "GET") {
+        return json(405, { error: "Use GET." }, { ...CORS, Allow: "GET, OPTIONS" });
+      }
+      return json(200, protectedResourceMetadata(oauth), { ...CORS, "Cache-Control": "public, max-age=3600" });
+    }
     if (pathname !== config.path) return json(404, { error: `Not found. The MCP endpoint is ${config.path}.` });
 
     if (request.headers.has("Origin")) {
@@ -80,6 +133,24 @@ export function createSenloMcpHandler(config: SenloMcpConfig, options: SenloMcpH
     }
 
     const token = bearer(request);
+    if (oauth && verifier && !(token && isApiKey(token))) {
+      let authInfo;
+      try {
+        authInfo = await verifyBearerToken(request.headers.get("Authorization"), {
+          verifier,
+          expectedResource: new URL(oauth.resource),
+          resourceMetadataUrl: challengeUrl,
+        });
+      } catch (error) {
+        if (!(error instanceof OAuthError) || error.code === OAuthErrorCode.ServerError) {
+          options.onerror?.(error instanceof Error ? error : new Error(String(error)));
+        }
+        return bearerAuthChallengeResponse(error, { resourceMetadataUrl: challengeUrl });
+      }
+      options.onTokenAccepted?.((authInfo.extra?.claims as Record<string, unknown> | undefined) ?? {});
+      return mcp.fetch(request, { authInfo });
+    }
+
     if (!token) {
       return json(
         401,

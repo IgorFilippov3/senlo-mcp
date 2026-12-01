@@ -31,8 +31,14 @@ export class SenloApiError extends Error {
 export interface SenloClientOptions {
   /** The instance's base URL, without a trailing slash. */
   baseUrl: string;
-  /** The caller's token (an API key `snl_...`, later an OAuth token), passed on as is. */
+  /** The caller's token (an API key `snl_...` or an OAuth access token), passed on as is. */
   token: string;
+  /**
+   * Sent as `Senlo-Mcp-Secret`: set only for an OAuth token the server has
+   * checked. Senlo refuses OAuth tokens without it, so a token cannot be used
+   * against the API directly, around the tools.
+   */
+  mcpSecret?: string;
   /** For tests and other runtimes. Default: the global `fetch`. */
   fetch?: typeof fetch;
   /** How long a call may take before it is given up. */
@@ -49,9 +55,9 @@ export interface RequestOptions {
 const DEFAULT_TIMEOUT_MS = 60_000;
 
 /**
- * Senlo's API v1 over HTTP. The server never checks tokens itself: it sends
- * the caller's on to Senlo, which decides. Answers `data`, or throws
- * `SenloApiError`.
+ * Senlo's API v1 over HTTP, as the caller's token: Senlo decides what it
+ * may do (an OAuth token is checked by the server first, but only to answer
+ * 401 correctly). Answers `data`, or throws `SenloApiError`.
  */
 export class SenloClient {
   private readonly fetchFn: typeof fetch;
@@ -72,6 +78,7 @@ export class SenloClient {
     };
     if (options.body !== undefined) headers["Content-Type"] = "application/json";
     if (options.idempotencyKey) headers["Idempotency-Key"] = options.idempotencyKey;
+    if (this.options.mcpSecret) headers["Senlo-Mcp-Secret"] = this.options.mcpSecret;
 
     let response: Response;
     try {

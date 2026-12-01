@@ -10,6 +10,7 @@ describe("loadConfig", () => {
       host: "0.0.0.0",
       path: "/mcp",
       allowedOrigins: [],
+      oauth: null,
     });
   });
 
@@ -30,6 +31,7 @@ describe("loadConfig", () => {
       host: "127.0.0.1",
       path: "/senlo/mcp",
       allowedOrigins: ["app.example.com", "claude.ai"],
+      oauth: null,
     });
   });
 
@@ -50,5 +52,48 @@ describe("loadConfig", () => {
   ])("refuses %j", (env, message) => {
     expect(() => loadConfig(env)).toThrow(ConfigError);
     expect(() => loadConfig(env)).toThrow(message);
+  });
+
+  describe("OAuth", () => {
+    const base = { SENLO_API_URL: "https://senlo.io" };
+    const secret = "s".repeat(32);
+
+    it("turns on with the issuer, the resource URL and the secret", () => {
+      expect(
+        loadConfig({
+          ...base,
+          SENLO_OAUTH_ISSUER: "https://auth.example.authkit.app/",
+          MCP_RESOURCE_URL: "https://mcp.senlo.io/mcp",
+          SENLO_MCP_SECRET: ` ${secret} `,
+        }).oauth,
+      ).toEqual({ issuer: "https://auth.example.authkit.app", resource: "https://mcp.senlo.io/mcp", mcpSecret: secret });
+    });
+
+    it("allows plain http on localhost", () => {
+      const config = loadConfig({
+        ...base,
+        SENLO_OAUTH_ISSUER: "http://localhost:4000",
+        MCP_RESOURCE_URL: "http://127.0.0.1:3100/mcp",
+        SENLO_MCP_SECRET: secret,
+      });
+      expect(config.oauth?.resource).toBe("http://127.0.0.1:3100/mcp");
+    });
+
+    it("stays off without both", () => {
+      expect(loadConfig({ ...base, SENLO_MCP_SECRET: secret }).oauth).toBeNull();
+    });
+
+    it.each([
+      [{ SENLO_OAUTH_ISSUER: "https://a.authkit.app" }, /go together/],
+      [{ MCP_RESOURCE_URL: "https://mcp.senlo.io/mcp" }, /go together/],
+      [{ SENLO_OAUTH_ISSUER: "http://a.authkit.app", MCP_RESOURCE_URL: "https://mcp.senlo.io/mcp", SENLO_MCP_SECRET: secret }, /SENLO_OAUTH_ISSUER must use https/],
+      [{ SENLO_OAUTH_ISSUER: "https://a.authkit.app", MCP_RESOURCE_URL: "http://mcp.senlo.io/mcp", SENLO_MCP_SECRET: secret }, /MCP_RESOURCE_URL must use https/],
+      [{ SENLO_OAUTH_ISSUER: "https://a.authkit.app", MCP_RESOURCE_URL: "https://mcp.senlo.io/other", SENLO_MCP_SECRET: secret }, /must end in the MCP path \/mcp/],
+      [{ SENLO_OAUTH_ISSUER: "https://a.authkit.app", MCP_RESOURCE_URL: "https://mcp.senlo.io/mcp#x", SENLO_MCP_SECRET: secret }, /#fragment/],
+      [{ SENLO_OAUTH_ISSUER: "https://a.authkit.app", MCP_RESOURCE_URL: "https://mcp.senlo.io/mcp" }, /SENLO_MCP_SECRET is required/],
+      [{ SENLO_OAUTH_ISSUER: "https://a.authkit.app", MCP_RESOURCE_URL: "https://mcp.senlo.io/mcp", SENLO_MCP_SECRET: "short" }, /SENLO_MCP_SECRET is required/],
+    ])("refuses %j", (env, message) => {
+      expect(() => loadConfig({ ...base, ...env })).toThrow(message);
+    });
   });
 });

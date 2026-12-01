@@ -9,6 +9,7 @@ export const config: SenloMcpConfig = {
   host: "127.0.0.1",
   path: "/mcp",
   allowedOrigins: ["app.senlo.test"],
+  oauth: null,
 };
 
 export interface ConnectOptions {
@@ -19,12 +20,14 @@ export interface ConnectOptions {
    * still use, "auto" probes for the 2026 revision first.
    */
   negotiation?: "legacy" | "auto";
+  /** A handler built by the test (another config); default: one over `config` and the given fetch. */
+  handler?: ReturnType<typeof createSenloMcpHandler>;
 }
 
 /** An MCP client talking to the server in process, with the given Senlo stand-in. */
 export async function connect(fetch: typeof globalThis.fetch, options: ConnectOptions = {}) {
   const token = options.token === undefined ? "snl_agent" : options.token;
-  const handler = createSenloMcpHandler(config, { fetch });
+  const handler = options.handler ?? createSenloMcpHandler(config, { fetch });
   const transport = new StreamableHTTPClientTransport(new URL("http://mcp.test/mcp"), {
     fetch: (url, init) => handler.fetch(new Request(url, init)),
     requestInit: token ? { headers: { Authorization: `Bearer ${token}` } } : {},

@@ -14,6 +14,22 @@ export interface SenloMcpConfig {
   path: string;
   /** Browser origin hostnames allowed to call the server; requests without an Origin are always allowed. */
   allowedOrigins: string[];
+  /** OAuth sign-in (Senlo Cloud); null keeps the server on API keys only, as a self-hosted install runs it. */
+  oauth: OAuthConfig | null;
+}
+
+/**
+ * OAuth as a resource server: the server checks the access token itself, so
+ * that a missing or expired one gets the 401 a client refreshes on, and then
+ * passes it to Senlo with the shared secret; Senlo checks it again in full.
+ */
+export interface OAuthConfig {
+  /** `SENLO_OAUTH_ISSUER`: the authorization server, the tokens' `iss` (the AuthKit domain). */
+  issuer: string;
+  /** `MCP_RESOURCE_URL`: this server's public URL as users enter it, the tokens' `aud`. */
+  resource: string;
+  /** `SENLO_MCP_SECRET`: sent to Senlo as `Senlo-Mcp-Secret` with OAuth tokens only. */
+  mcpSecret: string;
 }
 
 export type Env = Record<string, string | undefined>;
@@ -39,6 +55,44 @@ function url(name: string, value: string | undefined): string {
   return parsed.toString().replace(/\/+$/, "");
 }
 
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+/** HTTPS, or plain HTTP on this machine only: tokens and their keys never travel in the clear. */
+function secureUrl(name: string, value: string | undefined): string {
+  const checked = url(name, value);
+  const parsed = new URL(checked);
+  if (parsed.protocol !== "https:" && !LOCAL_HOSTS.has(parsed.hostname)) {
+    throw new ConfigError(`${name} must use https:// (plain http:// only on localhost)`);
+  }
+  if (parsed.hash) throw new ConfigError(`${name} must not have a #fragment`);
+  return checked;
+}
+
+const MIN_SECRET_LENGTH = 32;
+
+function loadOAuth(env: Env, path: string): OAuthConfig | null {
+  const rawIssuer = env.SENLO_OAUTH_ISSUER?.trim();
+  const rawResource = env.MCP_RESOURCE_URL?.trim();
+  if (!rawIssuer && !rawResource) return null;
+  if (!rawIssuer || !rawResource) {
+    throw new ConfigError(
+      "SENLO_OAUTH_ISSUER and MCP_RESOURCE_URL go together: set both to turn OAuth on, or neither to accept API keys only",
+    );
+  }
+  const issuer = secureUrl("SENLO_OAUTH_ISSUER", rawIssuer);
+  const resource = secureUrl("MCP_RESOURCE_URL", rawResource);
+  if (new URL(resource).pathname !== path) {
+    throw new ConfigError(`MCP_RESOURCE_URL must end in the MCP path ${path}, the address clients connect to: ${resource}`);
+  }
+  const mcpSecret = env.SENLO_MCP_SECRET?.trim() ?? "";
+  if (mcpSecret.length < MIN_SECRET_LENGTH) {
+    throw new ConfigError(
+      `SENLO_MCP_SECRET is required with OAuth, at least ${MIN_SECRET_LENGTH} characters, the same value as in Senlo: Senlo accepts OAuth tokens only together with it`,
+    );
+  }
+  return { issuer, resource, mcpSecret };
+}
+
 export function loadConfig(env: Env): SenloMcpConfig {
   const apiUrl = url("SENLO_API_URL", env.SENLO_API_URL);
   const port = Number(env.PORT ?? 3000);
@@ -56,5 +110,6 @@ export function loadConfig(env: Env): SenloMcpConfig {
       .split(",")
       .map((h) => h.trim())
       .filter(Boolean),
+    oauth: loadOAuth(env, path),
   };
 }

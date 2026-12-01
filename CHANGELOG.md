@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0 - 2026-12-01
+
+### Added
+- **OAuth sign-in, for Senlo Cloud.** With `SENLO_OAUTH_ISSUER`, `MCP_RESOURCE_URL` and `SENLO_MCP_SECRET` set, the server publishes its protected resource metadata at `/.well-known/oauth-protected-resource` (bare and with the MCP path) and answers a missing or invalid token with `401` and a `WWW-Authenticate` challenge, so claude.ai, Claude Code and other clients find where to sign in and refresh an expired token on their own. Access tokens are checked against the authorization server's keys (issuer, audience, expiry; tokens of AI agent profiles are refused) before the MCP request runs, and go to Senlo with the `Senlo-Mcp-Secret` header, without which Senlo refuses them. API keys keep working as before, and without the OAuth variables nothing changes.
+
 ## 0.1.2 - 2026-11-29
 
 ### Fixed

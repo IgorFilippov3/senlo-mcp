@@ -22,6 +22,11 @@ function main() {
 
   const handler = createSenloMcpHandler(config, {
     onerror: (error) => log("error", "MCP request failed", { error: error.message }),
+    // SENLO_OAUTH_DEBUG=1: one line per OAuth request with the token's claims
+    // (user, project, client, consent id, times), never the token. For checking
+    // the WorkOS setup; leave it off in production.
+    onTokenAccepted:
+      process.env.SENLO_OAUTH_DEBUG === "1" ? (claims) => log("info", "OAuth token accepted", { claims }) : undefined,
   });
   const node = toNodeHandler(handler, {
     onerror: (error) => log("error", "Request could not be served", { error: error.message }),
@@ -35,6 +40,7 @@ function main() {
       version: VERSION,
       address: `http://${config.host}:${config.port}${config.path}`,
       senlo: config.apiUrl,
+      oauth: config.oauth ? { issuer: config.oauth.issuer, resource: config.oauth.resource } : "off",
     });
   });
 
