@@ -154,7 +154,7 @@ pnpm test
 pnpm build && pnpm start
 ```
 
-`pnpm dev` doesn't read `.env` by itself: `set -a; . ./.env; set +a; pnpm dev`, or pass the variables inline. To try it against a local Senlo, `npx @modelcontextprotocol/inspector` and connect to `http://localhost:3000/mcp` with the header `Authorization: Bearer snl_...`.
+`pnpm dev` reads `.env` if there is one (Node's `--env-file-if-exists`); variables already set in the shell win. To try it against a local Senlo, `npx @modelcontextprotocol/inspector` and connect to `http://localhost:3000/mcp` with the header `Authorization: Bearer snl_...`.
 
 The tests run the real server in process, with an MCP client in front and a fake Senlo behind (`test/fake-senlo.ts`): no network, no Senlo needed.
 
