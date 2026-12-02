@@ -28,7 +28,12 @@ export interface OAuthConfig {
   issuer: string;
   /** `MCP_RESOURCE_URL`: this server's public URL as users enter it, the tokens' `aud`. */
   resource: string;
-  /** `SENLO_MCP_SECRET`: sent to Senlo as `Senlo-Mcp-Secret` with OAuth tokens only. */
+  /**
+   * `SENLO_MCP_SECRET`: sent to Senlo as `Senlo-Mcp-Secret` with every call
+   * (OAuth tokens and API keys), with the client's address from `X-Real-IP`
+   * next to it. The server must then sit behind a proxy that overwrites
+   * `X-Real-IP` (Caddy's `header_up X-Real-IP {remote_host}`).
+   */
   mcpSecret: string;
 }
 

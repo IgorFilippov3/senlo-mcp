@@ -134,7 +134,7 @@ The server answers `GET /health` with `200`; the image's health check uses it.
 | `MCP_ALLOWED_ORIGINS` | (none) | Browser origins allowed to call the server, comma-separated hostnames. Agents and desktop clients send no `Origin` and are always allowed |
 | `SENLO_OAUTH_ISSUER` | (none) | OAuth: the authorization server (its tokens' `iss`). Set with `MCP_RESOURCE_URL` to turn OAuth on |
 | `MCP_RESOURCE_URL` | (none) | OAuth: this server's public URL as users enter it, ending in `MCP_PATH` (its tokens' `aud`) |
-| `SENLO_MCP_SECRET` | (none) | OAuth: the shared secret Senlo expects with OAuth tokens, 32+ characters, the same value as Senlo's |
+| `SENLO_MCP_SECRET` | (none) | OAuth: the shared secret sent to Senlo with every call, 32+ characters, the same value as Senlo's. Senlo accepts OAuth tokens only with it, and trusts the client address (`Senlo-Client-Ip`, taken from `X-Real-IP`) only next to it: run the server behind a proxy that overwrites `X-Real-IP` |
 | `SENLO_OAUTH_DEBUG` | (off) | `1` logs the claims of every accepted OAuth token (never the token). For checking the setup only |
 
 Without the OAuth variables the server accepts Senlo API keys only, which is how a self-hosted install runs it. With them (Senlo Cloud) it also accepts access tokens from the authorization server: it checks each one (signature, issuer, audience, expiry), answers `401` with a `WWW-Authenticate` challenge that points clients at `/.well-known/oauth-protected-resource`, and passes a valid token to Senlo with the shared secret. API keys keep working next to OAuth.

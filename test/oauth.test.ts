@@ -140,21 +140,56 @@ describe("calls to Senlo", () => {
     expect(JSON.stringify(onTokenAccepted.mock.calls)).not.toContain(access);
   });
 
-  it("pass an API key on unchecked and without the secret", async () => {
+  it("pass an API key on unchecked, with the secret so Senlo trusts the client address", async () => {
     const fake = fakeSenlo(me);
-    const session = await connect(fake.fetch, { token: "snl_agent", handler: handler({ fetch: fake.fetch }) });
+    const session = await connect(fake.fetch, {
+      token: "snl_agent",
+      handler: handler({ fetch: fake.fetch }),
+      headers: { "X-Real-IP": "203.0.113.7" },
+    });
     const { isError } = await session.call("whoami");
     await session.close();
     expect(isError).toBe(false);
     expect(fake.calls[0]!.headers.authorization).toBe("Bearer snl_agent");
-    expect(fake.calls[0]!.headers["senlo-mcp-secret"]).toBeUndefined();
+    expect(fake.calls[0]!.headers["senlo-mcp-secret"]).toBe(SECRET);
+    expect(fake.calls[0]!.headers["senlo-client-ip"]).toBe("203.0.113.7");
   });
 
-  it("never send the secret with OAuth off, whatever the token", async () => {
+  it("pass the client address from X-Real-IP with an OAuth token", async () => {
     const fake = fakeSenlo(me);
-    const session = await connect(fake.fetch, { token: await token(), handler: handler({ fetch: fake.fetch }, config) });
+    const session = await connect(fake.fetch, {
+      token: await token(),
+      handler: handler({ fetch: fake.fetch }),
+      headers: { "X-Real-IP": "2001:db8::7" },
+    });
+    await session.call("whoami");
+    await session.close();
+    expect(fake.calls[0]!.headers["senlo-client-ip"]).toBe("2001:db8::7");
+  });
+
+  it("send no client address when X-Real-IP is absent or not an address", async () => {
+    const fake = fakeSenlo(me);
+    const session = await connect(fake.fetch, {
+      token: "snl_agent",
+      handler: handler({ fetch: fake.fetch }),
+      headers: { "X-Real-IP": "everyone" },
+    });
+    await session.call("whoami");
+    await session.close();
+    expect(fake.calls[0]!.headers["senlo-mcp-secret"]).toBe(SECRET);
+    expect(fake.calls[0]!.headers["senlo-client-ip"]).toBeUndefined();
+  });
+
+  it("never send the secret or the address with OAuth off, whatever the token", async () => {
+    const fake = fakeSenlo(me);
+    const session = await connect(fake.fetch, {
+      token: await token(),
+      handler: handler({ fetch: fake.fetch }, config),
+      headers: { "X-Real-IP": "203.0.113.7" },
+    });
     await session.call("whoami");
     await session.close();
     expect(fake.calls[0]!.headers["senlo-mcp-secret"]).toBeUndefined();
+    expect(fake.calls[0]!.headers["senlo-client-ip"]).toBeUndefined();
   });
 });

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1 - 2026-12-02
+
+### Changed
+- **With OAuth on, every call to Senlo carries the client's address.** The server reads `X-Real-IP` from the proxy in front of it and sends it as `Senlo-Client-Ip`, together with `Senlo-Mcp-Secret`, which now goes with API keys too, not only with OAuth tokens. Senlo trusts the address only next to the secret. Before, the server called Senlo on the internal network with no address at all, so Senlo's limit on failed sign-ins per IP never counted anything that came through MCP, and a wrong API key could be retried without end. The server must sit behind a proxy that overwrites `X-Real-IP` (Caddy: `header_up X-Real-IP {remote_host}`); without OAuth nothing changes.
+
 ## 0.2.0 - 2026-12-01
 
 ### Added

@@ -10,7 +10,6 @@ import {
 import type { JWTVerifyGetKey } from "jose";
 import type { SenloMcpConfig } from "./config.js";
 import {
-  OAUTH_TOKEN,
   createJwtVerifier,
   isApiKey,
   protectedResourceMetadata,
@@ -73,6 +72,20 @@ const CORS = {
 const json = (status: number, body: unknown, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", ...headers } });
 
+/** An IPv4 or IPv6 address as text. */
+const IP_SHAPE = /^[0-9A-Fa-f:.]{2,45}$/;
+
+/**
+ * The client's address as the proxy in front set it (`X-Real-IP`), passed on
+ * to Senlo for its per-IP limits; undefined when absent or not an address.
+ * Read only with OAuth on: that is Senlo Cloud, behind Caddy, which
+ * overwrites the header, so a client cannot choose its own.
+ */
+function proxiedClientIp(request: Request): string | undefined {
+  const ip = request.headers.get("X-Real-IP")?.trim();
+  return ip && IP_SHAPE.test(ip) ? ip : undefined;
+}
+
 /** The bearer token of a request, or null. */
 function bearer(request: Request): string | null {
   const match = /^Bearer\s+(\S+)\s*$/i.exec(request.headers.get("Authorization") ?? "");
@@ -90,7 +103,9 @@ function bearer(request: Request): string | null {
  *   `WWW-Authenticate: Bearer ... resource_metadata="..."`, which is how a
  *   client finds where to sign in and when to refresh. The discovery
  *   document is served at `/.well-known/oauth-protected-resource` (bare and
- *   with the MCP path). A checked token goes to Senlo with `Senlo-Mcp-Secret`.
+ *   with the MCP path). Every call to Senlo (OAuth token or API key) then
+ *   carries `Senlo-Mcp-Secret` and the client's address from `X-Real-IP`
+ *   (`Senlo-Client-Ip`), so Senlo's per-IP limits see each user.
  *
  * Requests from a browser origin not in `config.allowedOrigins` are refused.
  */
@@ -101,7 +116,8 @@ export function createSenloMcpHandler(config: SenloMcpConfig, options: SenloMcpH
         api: new SenloClient({
           baseUrl: config.apiUrl,
           token: authInfo?.token ?? "",
-          mcpSecret: authInfo?.extra?.kind === OAUTH_TOKEN ? config.oauth?.mcpSecret : undefined,
+          mcpSecret: config.oauth?.mcpSecret,
+          clientIp: typeof authInfo?.extra?.clientIp === "string" ? authInfo.extra.clientIp : undefined,
           fetch: options.fetch,
         }),
         publicUrl: config.publicUrl,
@@ -133,6 +149,7 @@ export function createSenloMcpHandler(config: SenloMcpConfig, options: SenloMcpH
     }
 
     const token = bearer(request);
+    const clientIp = oauth ? proxiedClientIp(request) : undefined;
     if (oauth && verifier && !(token && isApiKey(token))) {
       let authInfo;
       try {
@@ -148,7 +165,7 @@ export function createSenloMcpHandler(config: SenloMcpConfig, options: SenloMcpH
         return bearerAuthChallengeResponse(error, { resourceMetadataUrl: challengeUrl });
       }
       options.onTokenAccepted?.((authInfo.extra?.claims as Record<string, unknown> | undefined) ?? {});
-      return mcp.fetch(request, { authInfo });
+      return mcp.fetch(request, { authInfo: { ...authInfo, extra: { ...authInfo.extra, clientIp } } });
     }
 
     if (!token) {
@@ -162,7 +179,7 @@ export function createSenloMcpHandler(config: SenloMcpConfig, options: SenloMcpH
       );
     }
 
-    return mcp.fetch(request, { authInfo: { token, clientId: "senlo-api-key", scopes: [] } });
+    return mcp.fetch(request, { authInfo: { token, clientId: "senlo-api-key", scopes: [], extra: { clientIp } } });
   };
 
   return { fetch: fetchHandler, close: () => mcp.close() };

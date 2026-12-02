@@ -34,11 +34,18 @@ export interface SenloClientOptions {
   /** The caller's token (an API key `snl_...` or an OAuth access token), passed on as is. */
   token: string;
   /**
-   * Sent as `Senlo-Mcp-Secret`: set only for an OAuth token the server has
-   * checked. Senlo refuses OAuth tokens without it, so a token cannot be used
-   * against the API directly, around the tools.
+   * Sent as `Senlo-Mcp-Secret`: set whenever the server runs with OAuth (Senlo
+   * Cloud), whatever the token. Senlo refuses OAuth tokens without it, so a
+   * token cannot be used against the API directly, around the tools; and it
+   * trusts `Senlo-Client-Ip` only next to it.
    */
   mcpSecret?: string;
+  /**
+   * The end client's address, sent as `Senlo-Client-Ip` (only together with
+   * `mcpSecret`): the server calls Senlo on the internal network, so without
+   * it Senlo cannot tell MCP users apart in its per-IP limits.
+   */
+  clientIp?: string;
   /** For tests and other runtimes. Default: the global `fetch`. */
   fetch?: typeof fetch;
   /** How long a call may take before it is given up. */
@@ -78,7 +85,10 @@ export class SenloClient {
     };
     if (options.body !== undefined) headers["Content-Type"] = "application/json";
     if (options.idempotencyKey) headers["Idempotency-Key"] = options.idempotencyKey;
-    if (this.options.mcpSecret) headers["Senlo-Mcp-Secret"] = this.options.mcpSecret;
+    if (this.options.mcpSecret) {
+      headers["Senlo-Mcp-Secret"] = this.options.mcpSecret;
+      if (this.options.clientIp) headers["Senlo-Client-Ip"] = this.options.clientIp;
+    }
 
     let response: Response;
     try {

@@ -22,6 +22,8 @@ export interface ConnectOptions {
   negotiation?: "legacy" | "auto";
   /** A handler built by the test (another config); default: one over `config` and the given fetch. */
   handler?: ReturnType<typeof createSenloMcpHandler>;
+  /** Extra headers on every request, as a proxy in front would add them (X-Real-IP). */
+  headers?: Record<string, string>;
 }
 
 /** An MCP client talking to the server in process, with the given Senlo stand-in. */
@@ -30,7 +32,7 @@ export async function connect(fetch: typeof globalThis.fetch, options: ConnectOp
   const handler = options.handler ?? createSenloMcpHandler(config, { fetch });
   const transport = new StreamableHTTPClientTransport(new URL("http://mcp.test/mcp"), {
     fetch: (url, init) => handler.fetch(new Request(url, init)),
-    requestInit: token ? { headers: { Authorization: `Bearer ${token}` } } : {},
+    requestInit: { headers: { ...options.headers, ...(token ? { Authorization: `Bearer ${token}` } : {}) } },
   });
   const client = new Client(
     { name: "test", version: "1.0.0" },

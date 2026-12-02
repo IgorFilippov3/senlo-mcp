@@ -41,6 +41,17 @@ describe("SenloClient", () => {
     expect(post!.body).toEqual({ a: 1 });
   });
 
+  it("sends Senlo-Client-Ip only together with the MCP secret", async () => {
+    const senlo = fakeSenlo({ "GET /x": data(1) });
+    const base = { baseUrl: "https://senlo.test", token: "snl_k", fetch: senlo.fetch, clientIp: "203.0.113.7" };
+    await new SenloClient(base).get("/x");
+    await new SenloClient({ ...base, mcpSecret: "s".repeat(40) }).get("/x");
+
+    expect(senlo.calls[0]!.headers["senlo-client-ip"]).toBeUndefined();
+    expect(senlo.calls[1]!.headers["senlo-client-ip"]).toBe("203.0.113.7");
+    expect(senlo.calls[1]!.headers["senlo-mcp-secret"]).toBe("s".repeat(40));
+  });
+
   it("puts defined query values on the URL and skips undefined ones", async () => {
     const senlo = fakeSenlo({ "GET /x": data(null) });
     await client(senlo.fetch).get("/x", { limit: 5, cursor: undefined, dryRun: true });
