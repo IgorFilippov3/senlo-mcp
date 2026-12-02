@@ -38,10 +38,20 @@ export const automationTools = [
   }),
 
   defineTool({
+    name: "list_events",
+    title: "List the workspace's events",
+    description:
+      "The events this workspace gets, to start, wait for or end automations: Senlo's system events (contact_added, contact_updated, tag_added), then the ones the user's code sent, most recently seen first, each with how many came, when the last one did and the top-level fields of its payload (what {{event.<field>}} reads). Take event names and fields from here or from the user; a name not listed has never come, so ask the user instead of inventing one. Covers the workspace's log retention.",
+    inputSchema: z.object({}),
+    annotations: { readOnlyHint: true, openWorldHint: false },
+    run: (_args, { api }) => api.get("/api/v1/events"),
+  }),
+
+  defineTool({
     name: "create_automation",
     title: "Create an automation",
     description:
-      "Creates a DRAFT automation from an export; it does not run until set_automation_status live. Every email step must resolve to a trigger of the workspace (by emailRef name, or by emails). Check with dry_run: true. Errors name steps by the ids you sent (nodes.<id>).",
+      "Creates a DRAFT automation from an export; it does not run until set_automation_status live. Every email step must resolve to a trigger of the workspace (by emailRef name, or by emails). Check with dry_run: true. Errors name steps by the ids you sent (nodes.<id>). Name only events and fields from list_events or the user. The answer's warnings list what saved but is probably wrong: fix them, or tell the user.",
     inputSchema: z.object({ ...exportArgs, dry_run: dryRunArg }),
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     run: async ({ dry_run, ...body }, { api }) =>
@@ -56,7 +66,7 @@ export const automationTools = [
     name: "update_automation",
     title: "Replace an automation's draft",
     description:
-      "Replaces the graph, settings and name with an export (get_automation first, change it, send it back); steps keep their ids and statistics. On a LIVE automation this publishes at once, so the graph must be complete; set it paused first to keep an incomplete draft. Check with dry_run: true.",
+      "Replaces the graph, settings and name with an export (get_automation first, change it, send it back); steps keep their ids and statistics. On a LIVE automation this publishes at once, so the graph must be complete; set it paused first to keep an incomplete draft. Check with dry_run: true. The answer's warnings list what saved but is probably wrong: fix them, or tell the user.",
     inputSchema: z.object({ id: idArg("automation"), ...exportArgs, dry_run: dryRunArg }),
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     run: ({ id, dry_run, ...body }, { api }) =>

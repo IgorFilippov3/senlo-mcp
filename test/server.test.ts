@@ -4,7 +4,7 @@ import { VERSION } from "../src/version.js";
 import { data, fakeSenlo } from "./fake-senlo.js";
 import { config, connect, initializeRequest } from "./harness.js";
 
-/** The whole first version: 20 tools, none of them deletes anything. */
+/** 21 tools (list_events since 0.3.0), none of them deletes anything. */
 const TOOL_NAMES = [
   "whoami",
   "get_guide",
@@ -20,6 +20,7 @@ const TOOL_NAMES = [
   "update_trigger",
   "list_automations",
   "get_automation",
+  "list_events",
   "create_automation",
   "update_automation",
   "set_automation_status",
@@ -105,6 +106,8 @@ describe("MCP", () => {
   it("gives clients the instructions and the version", async () => {
     const mcp = await connect(fakeSenlo().fetch);
     expect(mcp.client.getInstructions()).toBe(INSTRUCTIONS);
+    expect(INSTRUCTIONS).toContain("take event names and fields from list_events");
+    expect(INSTRUCTIONS).toContain("end your answer with every assumption you made");
     expect(mcp.client.getServerVersion()).toMatchObject({ name: "senlo", version: VERSION });
     await mcp.close();
   });

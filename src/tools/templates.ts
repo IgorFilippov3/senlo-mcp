@@ -33,7 +33,7 @@ export const templateTools = [
     name: "create_template",
     title: "Create an email template",
     description:
-      "Creates a template from a design document; Senlo renders the HTML, and the template opens in the visual editor. Check it first with dry_run: true. Errors list each invalid field with its path (design.rows[0].columns[0].blocks[1].data.href): fix those and call again. Use {{variableName}} for values the sending code passes, and list them on the trigger.",
+      "Creates a template from a design document; Senlo renders the HTML, and the template opens in the visual editor. Check it first with dry_run: true. Errors list each invalid field with its path (design.rows[0].columns[0].blocks[1].data.href): fix those and call again. Use {{variableName}} for values the sending code passes, and list them on the trigger. The answer's warnings list what saved but is probably wrong: fix them, or tell the user.",
     inputSchema: z.object({
       name: z.string().min(1).max(255).describe("Internal name, such as \"Password reset\"."),
       subject: z.string().min(1).max(255).describe("Subject line; may use {{variables}}."),
@@ -55,7 +55,7 @@ export const templateTools = [
     name: "update_template",
     title: "Change an email template",
     description:
-      "Changes the fields sent; design replaces the whole document (get_template first, change it, send it back). Every change is kept as a version the user can restore in the editor's History. Check with dry_run: true.",
+      "Changes the fields sent; design replaces the whole document (get_template first, change it, send it back). Every change is kept as a version the user can restore in the editor's History. Check with dry_run: true. The answer's warnings list what saved but is probably wrong: fix them, or tell the user.",
     inputSchema: z.object({
       id: idArg("template"),
       name: z.string().min(1).max(255).optional(),

@@ -26,6 +26,7 @@ A remote MCP server over Streamable HTTP, a thin layer over Senlo's API v1. It n
 | Triggers | `update_trigger` | Changes a trigger |
 | Automations | `list_automations` | Automations and their status |
 | Automations | `get_automation` | The graph and settings as an export |
+| Automations | `list_events` | The events the workspace gets, with the fields of their payloads |
 | Automations | `create_automation` | Creates a draft; `dry_run` only checks it |
 | Automations | `update_automation` | Replaces an automation's draft |
 | Automations | `set_automation_status` | Goes live or pauses |
@@ -39,6 +40,8 @@ What it deliberately can't do:
 - **Send real email to anyone.** Tests go only to members of the organization (self-hosted: the project owner). Your app sends real email with its own key.
 
 Every change an agent makes is kept as a version, marked "MCP", and can be restored in the editor's History.
+
+Creating or changing a template or an automation also answers `warnings`: what saved but is probably wrong, such as an event the workspace never got, a field its events never carried, email variants with no fallback, or a button to a site's home page. The agent is told to fix them or tell you.
 
 ## Connect
 

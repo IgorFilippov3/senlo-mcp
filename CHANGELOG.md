@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0 - 2026-12-02
+
+### Added
+- **`list_events`: the events the workspace gets.** Senlo's system events and the ones the user's code sent, each with how many came, when the last one did and the top-level fields of its payload (`GET /api/v1/events`, needs a Senlo with it). Building a win-back automation from a vague prompt, an agent invented the event that ends it, a payload field and its values; now it can look them up, and the tool says that a name not on the list has never come.
+
+### Changed
+- **Agents are told to read Senlo's warnings.** `create_template`, `update_template`, `create_automation` and `update_automation` say that the answer's `warnings` list what saved but is probably wrong, and to fix them or tell the user; Senlo now sends them on every create and change, not only on a dry run. The tools already passed them on as they are.
+- **The server's instructions say to ask before guessing.** Ask what the build depends on and wait for the answers; take event names and fields from `list_events`; if the user says to go ahead anyway, end with every assumption made.
+
 ## 0.2.1 - 2026-12-02
 
 ### Changed

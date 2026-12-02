@@ -45,6 +45,38 @@ describe("automation tools", () => {
     await mcp.close();
   });
 
+  it("list_events reads the workspace's events, and the create and update tools point at it", async () => {
+    const events = {
+      items: [
+        { name: "contact_added", system: true, count: 2, lastSeenAt: "2026-12-02T10:00:00.000Z", fields: [] },
+        { name: "subscription_cancel", system: false, count: 4, lastSeenAt: "2026-12-01T10:00:00.000Z", fields: ["plan"] },
+      ],
+    };
+    const senlo = fakeSenlo({ "GET /api/v1/events": data(events) });
+    const mcp = await connect(senlo.fetch);
+    expect((await mcp.call("list_events", {})).data).toEqual(events);
+    expect(senlo.calls.map((c) => `${c.method} ${c.path}`)).toEqual(["GET /api/v1/events"]);
+
+    const { tools } = await mcp.client.listTools();
+    const tool = (name: string) => tools.find((t) => t.name === name);
+    expect(tool("list_events")?.annotations?.readOnlyHint).toBe(true);
+    expect(tool("list_events")?.description).toContain("a name not listed has never come");
+    for (const name of ["create_automation", "update_automation", "create_template", "update_template"]) {
+      expect(tool(name)?.description, name).toContain("warnings list what saved but is probably wrong");
+    }
+    expect(tool("create_automation")?.description).toContain("Name only events and fields from list_events");
+    await mcp.close();
+  });
+
+  it("passes Senlo's warnings on to the agent, on a create and on a dry run", async () => {
+    const warnings = ['The event "subscription_resumed" (the goal) has never come to this workspace'];
+    const senlo = fakeSenlo({ "POST /api/v1/automations": data({ ...automation, warnings }, 201) });
+    const mcp = await connect(senlo.fetch);
+    const created = await mcp.call("create_automation", { workflow });
+    expect(created.data?.warnings).toEqual(warnings);
+    await mcp.close();
+  });
+
   it("update_automation replaces the draft with PUT, without a key", async () => {
     const senlo = fakeSenlo({ "PUT /api/v1/automations/3": data(automation) });
     const mcp = await connect(senlo.fetch);
