@@ -65,6 +65,8 @@ describe("automation tools", () => {
       expect(tool(name)?.description, name).toContain("warnings list what saved but is probably wrong");
     }
     expect(tool("create_automation")?.description).toContain("Name only events and fields from list_events");
+    expect(tool("get_automation")?.description).toContain("Asked to review an automation, start from them.");
+    expect(tool("get_template")?.description).toContain("with warnings");
     await mcp.close();
   });
 

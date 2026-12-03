@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.1 - 2026-12-03
+
+### Changed
+- **`get_automation` and `get_template` say they answer warnings.** Senlo now sends `warnings` when an automation or template is read, not only written; the descriptions tell the agent to start a review from them. Asked to check the win-back automation, an agent that only read it retold the redundant waits on the goal's event as intended logic and missed two buttons to the home page.
+
 ## 0.3.0 - 2026-12-02
 
 ### Added

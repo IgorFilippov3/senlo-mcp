@@ -31,7 +31,8 @@ export const automationTools = [
   defineTool({
     name: "get_automation",
     title: "Get an automation",
-    description: "One automation and its draft as an export (workflow): the graph and settings, to read or change.",
+    description:
+      "One automation and its draft as an export (workflow): the graph and settings, to read or change, with warnings: what is saved but probably wrong (events that never came, fields they never carried, waits on the goal's event, problems in its emails). Asked to review an automation, start from them.",
     inputSchema: z.object({ id: idArg("automation") }),
     annotations: { readOnlyHint: true, openWorldHint: false },
     run: ({ id }, { api }) => api.get(`/api/v1/automations/${id}`),

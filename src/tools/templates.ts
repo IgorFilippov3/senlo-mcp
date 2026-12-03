@@ -23,7 +23,8 @@ export const templateTools = [
   defineTool({
     name: "get_template",
     title: "Get an email template",
-    description: "One template with its design document, to read or change it.",
+    description:
+      "One template with its design document, to read or change it, with warnings: what is saved but probably wrong (variants with no fallback, a button to a site's home page).",
     inputSchema: z.object({ id: idArg("template") }),
     annotations: { readOnlyHint: true, openWorldHint: false },
     run: ({ id }, { api }) => api.get(`/api/v1/templates/${id}`),
