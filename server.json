@@ -1,0 +1,18 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.senlo/mcp",
+  "title": "Senlo",
+  "description": "Transactional email from your coding agent: templates, triggers, automations and tests in Senlo.",
+  "version": "0.3.1",
+  "websiteUrl": "https://senlo.io/docs/agents/mcp",
+  "repository": {
+    "url": "https://github.com/IgorFilippov3/senlo-mcp",
+    "source": "github"
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://mcp.senlo.io/mcp"
+    }
+  ]
+}

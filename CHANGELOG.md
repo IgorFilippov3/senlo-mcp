@@ -2,6 +2,9 @@
 
 ## 0.3.1 - 2026-12-03
 
+### Added
+- **`server.json` for the official MCP Registry**, as `io.senlo/mcp` pointing at `https://mcp.senlo.io/mcp`. Its version follows `package.json` (a test checks), so each release can be published to the registry as it is.
+
 ### Changed
 - **`get_automation` and `get_template` say they answer warnings.** Senlo now sends `warnings` when an automation or template is read, not only written; the descriptions tell the agent to start a review from them. Asked to check the win-back automation, an agent that only read it retold the redundant waits on the goal's event as intended logic and missed two buttons to the home page.
 

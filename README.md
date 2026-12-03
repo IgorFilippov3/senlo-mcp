@@ -6,7 +6,7 @@ Your coding agent creates transactional emails in [Senlo](https://senlo.io): the
 >
 > The agent writes the endpoint, creates the `Password reset` template and its trigger, puts the send call in your code and sends a test to you.
 
-A remote MCP server over Streamable HTTP, a thin layer over Senlo's API v1. It never touches a database and doesn't check tokens itself: it passes your key on to Senlo, and Senlo decides what it may do. MIT licensed.
+A remote MCP server over Streamable HTTP, a thin layer over Senlo's API v1. It holds no data and never touches a database: it passes your API key, or on Senlo Cloud your checked OAuth token, on to Senlo, and Senlo decides what it may do. MIT licensed.
 
 ## Tools
 
@@ -15,7 +15,7 @@ A remote MCP server over Streamable HTTP, a thin layer over Senlo's API v1. It n
 | General | `whoami` | The workspace, permissions and instance behind the connection |
 | General | `get_guide` | The format rules: design document blocks, automation format, step types, examples |
 | Templates | `list_templates` | The workspace's templates |
-| Templates | `get_template` | One template with its design document |
+| Templates | `get_template` | One template with its design document, with warnings |
 | Templates | `create_template` | Creates a template from a design document; `dry_run` only checks it |
 | Templates | `update_template` | Changes a template and keeps the previous version; `dry_run` only checks it |
 | Templates | `preview_template` | The rendered HTML and text, with your variables |
@@ -25,7 +25,7 @@ A remote MCP server over Streamable HTTP, a thin layer over Senlo's API v1. It n
 | Triggers | `create_trigger` | The trigger your code sends, for a template |
 | Triggers | `update_trigger` | Changes a trigger |
 | Automations | `list_automations` | Automations and their status |
-| Automations | `get_automation` | The graph and settings as an export |
+| Automations | `get_automation` | The graph and settings as an export, with warnings |
 | Automations | `list_events` | The events the workspace gets, with the fields of their payloads |
 | Automations | `create_automation` | Creates a draft; `dry_run` only checks it |
 | Automations | `update_automation` | Replaces an automation's draft |
@@ -45,18 +45,32 @@ Creating or changing a template or an automation also answers `warnings`: what s
 
 ## Connect
 
-You need a Senlo API key with the **manage** permission (create one in the project's API keys and turn on *manage*). Keep it apart from the key your app sends with (*send*): the agent's key can't send real email, and your app's key can't change templates.
+| | Address | Sign-in |
+| --- | --- | --- |
+| [Senlo Cloud](https://senlo.io) | `https://mcp.senlo.io/mcp` | OAuth: sign in and pick a workspace, no key |
+| Self-hosted Senlo | `https://<your-senlo>/mcp` | A Senlo API key with the **manage** permission |
 
-The server's address is `https://<your-senlo>/mcp` on a self-hosted install, see [Self-hosting](#self-hosting). Senlo Cloud gets a hosted server with OAuth sign-in soon.
+Step-by-step setup for each client is in the docs: [Connect your coding agent](https://senlo.io/docs/agents/mcp). Check the connection by asking the agent: *"Call Senlo whoami."*
 
-### Claude Code
+### Senlo Cloud
+
+- **Claude** (web, desktop, mobile): Settings → Connectors → Add custom connector, `https://mcp.senlo.io/mcp`.
+- **Claude Code:** `claude mcp add --scope user --transport http senlo https://mcp.senlo.io/mcp`, then `/mcp` → Authenticate.
+- **ChatGPT** (web, paid plans): Plugins → + → Add custom MCP server, `https://mcp.senlo.io/mcp`, authentication OAuth.
+- **Cursor:** `{ "mcpServers": { "senlo": { "url": "https://mcp.senlo.io/mcp" } } }` in `~/.cursor/mcp.json`, then Connect in Settings → Tools & MCP.
+
+Any other client with remote MCP servers over Streamable HTTP and OAuth works with the same address.
+
+### Self-hosted, with an API key
+
+Create a key with the **manage** permission in the project's API keys. Keep it apart from the key your app sends with (*send*): the agent's key can't send real email, and your app's key can't change templates.
 
 ```bash
 claude mcp add --transport http senlo https://<your-senlo>/mcp \
   --header "Authorization: Bearer snl_..."
 ```
 
-Add `--scope user` to have it in every project. To share the setup with your team without the key, put it in `.mcp.json` at the repository root; Claude Code fills in the variable from each developer's environment:
+To share the setup with your team without the key, put it in `.mcp.json` at the repository root; Claude Code fills in the variable from each developer's environment:
 
 ```json
 {
@@ -70,30 +84,11 @@ Add `--scope user` to have it in every project. To share the setup with your tea
 }
 ```
 
-Check with `/mcp` in Claude Code, then ask: *"Call Senlo whoami."*
-
-### Cursor
-
-`~/.cursor/mcp.json` (every project) or `.cursor/mcp.json` (this one):
-
-```json
-{
-  "mcpServers": {
-    "senlo": {
-      "url": "https://<your-senlo>/mcp",
-      "headers": { "Authorization": "Bearer snl_..." }
-    }
-  }
-}
-```
-
-### Other clients
-
-Any client with remote MCP servers over Streamable HTTP and custom headers works: the URL above and the header `Authorization: Bearer snl_...`. Clients that only connect with OAuth (claude.ai, ChatGPT) need Senlo Cloud's OAuth sign-in, which is coming.
+Cursor and other clients take the same `url` and `headers`.
 
 ## Self-hosting
 
-The image is `ghcr.io/igorfilippov3/senlo-mcp` (`:latest` for releases, `:main` for the newest commit; amd64 and arm64). Next to Senlo's own `docker-compose.yml`:
+The image is `ghcr.io/igorfilippov3/senlo-mcp` (`:latest` for releases, `:0.3` for the newest 0.3.x, `:main` for the newest commit; amd64 and arm64). Next to Senlo's own compose file, in `docker-compose.override.yml`:
 
 ```yaml
 services:
@@ -101,6 +96,8 @@ services:
     image: ghcr.io/igorfilippov3/senlo-mcp:latest
     container_name: senlo-mcp
     restart: always
+    ports:
+      - "127.0.0.1:3100:3000"
     environment:
       # Senlo inside the compose network.
       SENLO_API_URL: http://app:3000
@@ -115,15 +112,19 @@ Then route `/mcp` to it in your reverse proxy. Caddy:
 ```
 senlo.example.com {
     handle /mcp* {
-        reverse_proxy senlo-mcp:3000
+        reverse_proxy 127.0.0.1:3100 {
+            header_up X-Real-IP {remote_host}
+        }
     }
     handle {
-        reverse_proxy senlo-app:3000
+        reverse_proxy 127.0.0.1:3000 {
+            header_up X-Real-IP {remote_host}
+        }
     }
 }
 ```
 
-The server answers `GET /health` with `200`; the image's health check uses it.
+nginx, checks and updating: [MCP server](https://senlo.io/docs/self-hosting/mcp) in Senlo's self-hosting docs. The server answers `GET /health` with `200`; the image's health check uses it.
 
 ### Environment variables
 
