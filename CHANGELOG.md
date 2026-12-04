@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.2 - 2026-12-04
+
+### Fixed
+- **Every tool carries its title in its annotations too.** Clients read a tool's `title`, but Anthropic's connector directory reads `annotations.title`, and flagged all 21 tools as missing one. The two are now the same.
+
 ## 0.3.1 - 2026-12-03
 
 ### Added

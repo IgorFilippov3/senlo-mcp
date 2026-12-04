@@ -40,7 +40,8 @@ export function createSenloMcpServer(ctx: ToolContext): McpServer {
         title: tool.title,
         description: tool.description,
         inputSchema: tool.inputSchema,
-        annotations: tool.annotations,
+        // The title twice: clients read the tool's, directories (Anthropic's among them) read the annotation's.
+        annotations: { title: tool.title, ...tool.annotations },
       },
       async (args: unknown) => {
         try {

@@ -78,10 +78,14 @@ describe("HTTP", () => {
 });
 
 describe.each(["legacy", "auto"] as const)("MCP (%s negotiation)", (negotiation) => {
-  it("lists the 20 tools of the first version", async () => {
+  it("lists the 21 tools, each titled for clients and for directories", async () => {
     const mcp = await connect(fakeSenlo().fetch, { negotiation });
     const { tools } = await mcp.client.listTools();
     expect(tools.map((t) => t.name)).toEqual(TOOL_NAMES);
+    for (const tool of tools) {
+      expect(tool.annotations?.title, tool.name).toBe(tool.title);
+      expect(tool.title, tool.name).toBeTruthy();
+    }
     for (const tool of tools) {
       expect(tool.description, tool.name).toBeTruthy();
       expect(tool.inputSchema.type, tool.name).toBe("object");
