@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.3 - 2026-12-05
+
+### Changed
+- **`send_test` works before a provider is connected (Senlo Cloud).** The description says that a workspace with no provider tests through Senlo's sandbox (Senlo's sender, members with a confirmed address, 30 per organization), so the agent sends the first test instead of sending the user to set up a provider, and passes on the answer's `sandbox.next`. `from` is ignored there. The server instructions say so too. Needs a Senlo with the sandbox (IHO-25).
+
 ## 0.3.2 - 2026-12-04
 
 ### Fixed

@@ -24,7 +24,7 @@ import { VERSION } from "./version.js";
 /** What clients show the model about this server before any tool is called. */
 export const INSTRUCTIONS = `Senlo sends the user's transactional email (password resets, receipts, onboarding) through their own email provider. With these tools you create the email templates, the triggers that send them from code, and automations, in the user's Senlo workspace.
 
-Start with get_guide: templates are design documents of rows, columns and blocks, never HTML. The usual order: create_template (dry_run first), preview_template, create_trigger with the template's variables, get_send_snippet for the user's code, send_test to check it in an inbox. Automations: create_automation, test_automation, get_automation_run, then set_automation_status live once the user agrees; get_send_snippet with event gives the code that starts it.
+Start with get_guide: templates are design documents of rows, columns and blocks, never HTML. The usual order: create_template (dry_run first), preview_template, create_trigger with the template's variables, get_send_snippet for the user's code, send_test to check it in an inbox (on Senlo Cloud this works before a provider is connected). Automations: create_automation, test_automation, get_automation_run, then set_automation_status live once the user agrees; get_send_snippet with event gives the code that starts it.
 
 Before you build, ask what the build depends on and the request does not say (event names, payload fields and values, links) and wait for the answers; take event names and fields from list_events. If the user says to go ahead without them, end your answer with every assumption you made. Creates and changes answer warnings: fix them, or tell the user.
 

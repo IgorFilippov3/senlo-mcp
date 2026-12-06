@@ -105,6 +105,7 @@ describe("template tools", () => {
     const mcp = await connect(fakeSenlo().fetch);
     const { tools } = await mcp.client.listTools();
     expect(tools.find((t) => t.name === "send_test")?.description).toContain("on Senlo Cloud it counts toward the plan");
+    expect(tools.find((t) => t.name === "send_test")?.description).toContain("Senlo's sandbox");
     await mcp.close();
   });
 
