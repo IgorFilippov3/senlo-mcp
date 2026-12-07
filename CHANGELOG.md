@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.4 - 2026-12-07
+
+### Changed
+- **`test_automation` works before a provider is connected (Senlo Cloud).** Its description says the run's emails go through Senlo's sandbox (members with a confirmed address, the same 30 tests as `send_test`), so the agent tests an automation instead of asking for a provider first. Needs a Senlo with sandbox test runs (`@senlo/core` 0.0.122).
+
 ## 0.3.3 - 2026-12-05
 
 ### Changed

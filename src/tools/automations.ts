@@ -92,7 +92,7 @@ export const automationTools = [
     name: "test_automation",
     title: "Test an automation",
     description:
-      "Runs the saved draft once for a member of the organization (the contact is created if needed), from a sample event with payload. Delays are skipped, a wait for an event lasts at most 60 seconds, emails are real. Answers a run_id: call get_automation_run until finished is true.",
+      "Runs the saved draft once for a member of the organization (the contact is created if needed), from a sample event with payload. Delays are skipped, a wait for an event lasts at most 60 seconds, emails are real. On Senlo Cloud with no provider yet the emails go through Senlo's sandbox (members with a confirmed address, the same 30 tests as send_test), so test before asking the user for a provider. Answers a run_id: call get_automation_run until finished is true.",
     inputSchema: z.object({
       id: idArg("automation"),
       email: z.string().email().describe("A member's address; a refused one returns the allowed ones."),
