@@ -144,4 +144,22 @@ describe("automation tools", () => {
     expect((await mcp.call("get_automation_run", { run_id: 42 })).data).toEqual({ ...run, finished });
     await mcp.close();
   });
+
+  it("get_automation_stats passes the period and the channel", async () => {
+    const stats = { automationId: 3, days: 7, interval: "day", channel: "email", runs: { started: 2 }, sent: 2, steps: [], series: [] };
+    const senlo = fakeSenlo({ "GET /api/v1/automations/3/stats": data(stats) });
+    const mcp = await connect(senlo.fetch);
+    expect((await mcp.call("get_automation_stats", { id: 3, days: 7, channel: "email" })).data).toEqual(stats);
+    expect(senlo.calls[0]!.query).toEqual({ days: "7", channel: "email" });
+    await mcp.close();
+  });
+
+  it("get_automation_ab_tests reads the variants' results", async () => {
+    const tests = { automationId: 3, items: [{ nodeId: "ab", status: "running", winner: null, variants: [] }] };
+    const senlo = fakeSenlo({ "GET /api/v1/automations/3/ab-tests": data(tests) });
+    const mcp = await connect(senlo.fetch);
+    expect((await mcp.call("get_automation_ab_tests", { id: 3 })).data).toEqual(tests);
+    expect(senlo.calls[0]!.method).toBe("GET");
+    await mcp.close();
+  });
 });

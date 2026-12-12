@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.0 - 2026-12-12
+
+### Added
+- **`get_automation_stats`: how a live automation does.** Runs by outcome (goal = converted), messages sent, delivery and engagement (unique opens and clicks, unsubscribes), each step by status with the runs that left early at it, and a chart, over the last `days` (`interval`, `channel` optional). Test runs are left out. Asked to review an automation's performance, the agent reads it with `get_automation` and names the step that loses people, with numbers, and judges by clicks and the goal rather than opens (`GET /api/v1/automations/{id}/stats`, needs `@senlo/next` 0.0.60).
+- **`get_automation_ab_tests`: A/B test results.** Each A/B test step's status (not started, running, winner) and every variant's runs, goals, delivered, opens, clicks, unsubscribes and rates since the start. The description tells the agent to compare by conversion with a goal and by clicks without, to call fewer than 100 delivered per variant too early, and to recommend a winner rather than claim to pick one: the user picks it in Senlo (`GET /api/v1/automations/{id}/ab-tests`, needs `@senlo/next` 0.0.62).
+- The server instructions name both. 23 tools; still none deletes anything.
+
+### Changed
+- Automations with an A/B test step go through `create_automation` / `update_automation` as they are: the step (`ab_test`, variants with `emailRef`) is described in `get_guide` (version 17).
+
 ## 0.3.4 - 2026-12-07
 
 ### Changed

@@ -106,6 +106,35 @@ export const automationTools = [
   }),
 
   defineTool({
+    name: "get_automation_stats",
+    title: "Get an automation's statistics",
+    description:
+      "How a live automation did over the last days: runs that started, by outcome (goal = converted), messages sent, what became of the email and SMS (delivered, bounced, unique opens and clicks, unsubscribes), each step by status (exited: runs that ended early at it) and a chart. Test runs are left out. Asked to review how an automation performs or where contacts drop out, read this with get_automation (to name the steps) and say which step loses people and why, with the numbers. Opens are inflated by mail privacy features: judge by clicks and the goal.",
+    inputSchema: z.object({
+      id: idArg("automation"),
+      days: z.number().int().min(1).max(365).optional().describe("The period: the last this many days (default 30)."),
+      interval: z.enum(["day", "hour"]).optional().describe("The chart's buckets (default day; hourly only up to 7 days)."),
+      channel: z
+        .enum(["email", "sms", "slack", "discord", "teams", "telegram"])
+        .optional()
+        .describe("Only messages on this channel in sent, messages and the chart; runs and steps are not narrowed."),
+    }),
+    annotations: { readOnlyHint: true, openWorldHint: false },
+    run: ({ id, days, interval, channel }, { api }) =>
+      api.get(`/api/v1/automations/${id}/stats`, { days, interval, channel }),
+  }),
+
+  defineTool({
+    name: "get_automation_ab_tests",
+    title: "Get an automation's A/B test results",
+    description:
+      "Every A/B test step of the automation: not_started, running or winner, and each variant's runs, goals, delivered, unique opens and clicks, unsubscribes and rates since the test started (test runs left out). Compare by conversionRate when the automation has a goal, by clickRate otherwise; under 100 delivered per variant say it is too early to tell. The winner is picked by the user in Senlo (the automation's A/B tests tab): recommend one, do not claim you picked it. The variants' emails and weights are in get_automation (data.variants of the ab_test step).",
+    inputSchema: z.object({ id: idArg("automation") }),
+    annotations: { readOnlyHint: true, openWorldHint: false },
+    run: ({ id }, { api }) => api.get(`/api/v1/automations/${id}/ab-tests`),
+  }),
+
+  defineTool({
     name: "get_automation_run",
     title: "Check an automation run",
     description:

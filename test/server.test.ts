@@ -4,7 +4,7 @@ import { VERSION } from "../src/version.js";
 import { data, fakeSenlo } from "./fake-senlo.js";
 import { config, connect, initializeRequest } from "./harness.js";
 
-/** 21 tools (list_events since 0.3.0), none of them deletes anything. */
+/** 23 tools (get_automation_stats and get_automation_ab_tests since 0.4.0), none of them deletes anything. */
 const TOOL_NAMES = [
   "whoami",
   "get_guide",
@@ -25,6 +25,8 @@ const TOOL_NAMES = [
   "update_automation",
   "set_automation_status",
   "test_automation",
+  "get_automation_stats",
+  "get_automation_ab_tests",
   "get_automation_run",
   "get_send_snippet",
 ];
