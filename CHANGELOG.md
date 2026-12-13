@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.1 - 2026-12-13
+
+### Added
+- **HTML templates (imported code).** `update_template` takes `html`: the whole code of a template with `format: "html"` (one imported from Mandrill, for example). `get_template`, `update_template` and `preview_template` say how such a template reads (`design` null, the code in `html`, variables are the code's tags), and that sending `design` rebuilds it as a designed template, which the agent does only when asked. The server instructions and the README name the exception to "never HTML". Needs `@senlo/core` 0.0.144 (`format`, `html` in API v1, guide version 18).
+
 ## 0.4.0 - 2026-12-12
 
 ### Added

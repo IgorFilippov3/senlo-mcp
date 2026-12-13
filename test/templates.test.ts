@@ -88,6 +88,15 @@ describe("template tools", () => {
     await mcp.close();
   });
 
+  it("update_template sends an HTML template's new code as html", async () => {
+    const senlo = fakeSenlo({ "PATCH /api/v1/templates/5": data({ ...template, format: "html", design: null, html: "<p>Hi</p>" }) });
+    const mcp = await connect(senlo.fetch);
+    const { data: result } = await mcp.call("update_template", { id: 5, html: "<p>Hi {{FNAME}}</p>" });
+    expect(senlo.calls[0]!.body).toEqual({ html: "<p>Hi {{FNAME}}</p>" });
+    expect(result).toMatchObject({ format: "html", design: null });
+    await mcp.close();
+  });
+
   it("preview_template sends templateId for a saved template, or the unsaved design", async () => {
     const preview = { subject: "Reset", html: "<html></html>", text: "Reset" };
     const senlo = fakeSenlo({ "POST /api/v1/templates/preview": data(preview) });

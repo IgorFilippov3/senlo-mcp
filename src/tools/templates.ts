@@ -4,7 +4,7 @@ import { dryRunArg, dryRunQuery, idArg, idempotencyKey, pageArgs } from "./share
 
 const design = z
   .record(z.string(), z.unknown())
-  .describe("The email as a design document: { version, settings, rows: [...] }. Never HTML. See get_guide.");
+  .describe("The email as a design document: { version, settings, rows: [...] }. Never HTML (an imported HTML template changes through html). See get_guide.");
 
 const variables = z
   .record(z.string(), z.unknown())
@@ -24,7 +24,7 @@ export const templateTools = [
     name: "get_template",
     title: "Get an email template",
     description:
-      "One template with its design document, to read or change it, with warnings: what is saved but probably wrong (variants with no fallback, a button to a site's home page).",
+      "One template with its design document, to read or change it, with warnings: what is saved but probably wrong (variants with no fallback, a button to a site's home page). A template with format \"html\" is code imported from another service: design is null and the code is in html; its variables are the {{tags}} in the code.",
     inputSchema: z.object({ id: idArg("template") }),
     annotations: { readOnlyHint: true, openWorldHint: false },
     run: ({ id }, { api }) => api.get(`/api/v1/templates/${id}`),
@@ -56,7 +56,7 @@ export const templateTools = [
     name: "update_template",
     title: "Change an email template",
     description:
-      "Changes the fields sent; design replaces the whole document (get_template first, change it, send it back). Every change is kept as a version the user can restore in the editor's History. Check with dry_run: true. The answer's warnings list what saved but is probably wrong: fix them, or tell the user.",
+      "Changes the fields sent; design replaces the whole document (get_template first, change it, send it back). For an HTML template (format \"html\"), html replaces its code; sending design instead rebuilds it as a designed template, which replaces the code the user had, so do that only when asked. Every change is kept as a version the user can restore in the editor's History. Check with dry_run: true. The answer's warnings list what saved but is probably wrong: fix them, or tell the user.",
     inputSchema: z.object({
       id: idArg("template"),
       name: z.string().min(1).max(255).optional(),
@@ -64,6 +64,11 @@ export const templateTools = [
       preheader: z.string().max(255).nullable().optional().describe("null clears it."),
       locale: z.string().optional(),
       design: design.optional(),
+      html: z
+        .string()
+        .min(1)
+        .optional()
+        .describe("The whole code of an HTML template (format \"html\"); not for a designed template. Not together with design."),
       dry_run: dryRunArg,
     }),
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
@@ -75,7 +80,7 @@ export const templateTools = [
     name: "preview_template",
     title: "Preview an email",
     description:
-      "Renders a saved template (template_id) or an unsaved design, with data for its variables: { subject, html, text }. Stores and sends nothing. Use it to compare with an original email or to check variables before saving.",
+      "Renders a saved template (template_id) or an unsaved design, with data for its variables: { subject, html, text }. An HTML template is its code with the data filled in. Stores and sends nothing. Use it to compare with an original email or to check variables before saving.",
     inputSchema: z.object({
       template_id: idArg("template").optional(),
       design: design.optional(),

@@ -15,9 +15,9 @@ A remote MCP server over Streamable HTTP, a thin layer over Senlo's API v1. It h
 | General | `whoami` | The workspace, permissions and instance behind the connection |
 | General | `get_guide` | The format rules: design document blocks, automation format, step types, examples |
 | Templates | `list_templates` | The workspace's templates |
-| Templates | `get_template` | One template with its design document, with warnings |
+| Templates | `get_template` | One template with its design document (or its code, for a template imported as HTML), with warnings |
 | Templates | `create_template` | Creates a template from a design document; `dry_run` only checks it |
-| Templates | `update_template` | Changes a template and keeps the previous version; `dry_run` only checks it |
+| Templates | `update_template` | Changes a template (its design, or the code of an HTML template) and keeps the previous version; `dry_run` only checks it |
 | Templates | `preview_template` | The rendered HTML and text, with your variables |
 | Templates | `send_test` | A test email to a member of the organization |
 | Triggers | `list_triggers` | Triggers with their ids and variables |
