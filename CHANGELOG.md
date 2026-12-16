@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.2 - 2026-12-16
+
+### Changed
+- **Senlo Cloud sends from the user's verified domain, not their own provider**, and the server's instructions and `send_test` say so: a workspace with no verified domain yet still tests through the sandbox, and the next step to tell the user is to verify a sending domain.
+
 ## 0.4.1 - 2026-12-13
 
 ### Added

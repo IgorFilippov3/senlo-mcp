@@ -99,7 +99,7 @@ export const templateTools = [
     name: "send_test",
     title: "Send a test email",
     description:
-      "Sends the saved template now, through the workspace's email provider, to a member of the workspace's organization (self-hosted: its owner). Any other address is refused, with the allowed ones in the error. This is a real email; on Senlo Cloud it counts toward the plan. On Senlo Cloud a workspace with no provider yet can still test: the email goes through Senlo's sandbox (Senlo's sender, members with a confirmed address, 30 per organization), so send it instead of asking the user to set up a provider first. The answer's `sandbox` then gives the tests left and the next step to tell the user: production email needs their own provider.",
+      "Sends the saved template now, through the workspace's sending, to a member of the workspace's organization (self-hosted: its owner). Any other address is refused, with the allowed ones in the error. This is a real email; on Senlo Cloud it counts toward the plan. On Senlo Cloud a workspace with no verified domain yet can still test: the email goes through Senlo's sandbox (Senlo's sender, members with a confirmed address, 30 per organization), so send it instead of asking the user to set up a domain first. The answer's `sandbox` then gives the tests left and the next step to tell the user: production email needs a verified sending domain.",
     inputSchema: z.object({
       template_id: idArg("template"),
       to: z.string().email().describe("A member's address; whoami does not list them, a refused address returns the allowed ones."),
