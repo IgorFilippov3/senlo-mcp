@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.3 - 2026-12-18
+
+### Changed
+- **`test_automation` no longer speaks of a missing provider on Senlo Cloud.** It and `send_test` say tests go through the sandbox until the domain is verified and Senlo has reviewed the organization, and the agent tests first instead of asking the user to set up a domain.
+
 ## 0.4.2 - 2026-12-16
 
 ### Changed

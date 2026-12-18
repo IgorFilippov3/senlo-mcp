@@ -115,6 +115,11 @@ describe("template tools", () => {
     const { tools } = await mcp.client.listTools();
     expect(tools.find((t) => t.name === "send_test")?.description).toContain("on Senlo Cloud it counts toward the plan");
     expect(tools.find((t) => t.name === "send_test")?.description).toContain("Senlo's sandbox");
+    for (const name of ["send_test", "test_automation"]) {
+      const description = tools.find((t) => t.name === name)?.description;
+      expect(description).toContain("still in review");
+      expect(description).not.toContain("provider");
+    }
     await mcp.close();
   });
 
