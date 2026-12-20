@@ -32,7 +32,7 @@ export const automationTools = [
     name: "get_automation",
     title: "Get an automation",
     description:
-      "One automation and its draft as an export (workflow): the graph and settings, to read or change, with warnings: what is saved but probably wrong (events that never came, fields they never carried, waits on the goal's event, problems in its emails). Asked to review an automation, start from them.",
+      "One automation and its draft as an export (workflow): the graph and settings, to read or change, with warnings: what is saved but probably wrong (events that never came, fields they never carried or their description lacks, waits on the goal's event, problems in its emails). Asked to review an automation, start from them.",
     inputSchema: z.object({ id: idArg("automation") }),
     annotations: { readOnlyHint: true, openWorldHint: false },
     run: ({ id }, { api }) => api.get(`/api/v1/automations/${id}`),
@@ -42,10 +42,44 @@ export const automationTools = [
     name: "list_events",
     title: "List the workspace's events",
     description:
-      "The events this workspace gets, to start, wait for or end automations: Senlo's system events (contact_added, contact_updated, tag_added), then the ones the user's code sent, most recently seen first, each with how many came, when the last one did and the top-level fields of its payload (what {{event.<field>}} reads). Take event names and fields from here or from the user; a name not listed has never come, so ask the user instead of inventing one. Covers the workspace's log retention.",
+      "The workspace's events, to start, wait for or end automations: what each means (description), its payload fields with their types (what {{event.<field>}} reads), when the last one came (lastSeenAt, null: none has), how many came lately and the automations that use it. kind: described (somebody wrote it down), discovered (it came, nobody described it; the latest 50, within the log retention), expected (an automation names it, but it is not described and none has come: maybe a typo), system (Senlo's own: contact_added, contact_updated, tag_added). Take event names and fields from here or from the user; a name not listed is unknown to the workspace, so ask the user instead of inventing one, and describe an agreed new one with create_event.",
     inputSchema: z.object({}),
     annotations: { readOnlyHint: true, openWorldHint: false },
     run: (_args, { api }) => api.get("/api/v1/events"),
+  }),
+
+  defineTool({
+    name: "create_event",
+    title: "Describe an event",
+    description:
+      "Writes down an event the user's code sends or will send: what it means and what its payload carries. It then shows on the user's Events page and in list_events before the first one comes. Use it for a new event the user agreed to, and for one that comes but has no description (kind discovered or expected), never for a name you made up. It does not send the event: give the user the code (get_send_snippet with event). The name cannot be changed later, and an event that is already described answers CONFLICT: the user edits descriptions in Senlo. Check with dry_run: true.",
+    inputSchema: z.object({
+      name: z
+        .string()
+        .min(1)
+        .max(64)
+        .describe("What POST /api/events takes as event, such as trial_extended: lowercase letters, digits and _ . : -"),
+      description: z.string().max(500).optional().describe("When it happens, in plain words, such as \"A user's trial got more days\"."),
+      fields: z
+        .array(
+          z.object({
+            name: z.string().min(1).max(100).describe("A top-level key of the payload."),
+            type: z.enum(["string", "number", "boolean", "date", "array", "object"]).optional().describe("Default: string. date: an ISO 8601 date."),
+            description: z.string().max(300).optional(),
+          }),
+        )
+        .max(50)
+        .optional()
+        .describe("What the payload carries besides the email."),
+      dry_run: dryRunArg,
+    }),
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    run: async ({ dry_run, ...body }, { api }) =>
+      api.request("POST", "/api/v1/events", {
+        body,
+        query: dryRunQuery(dry_run),
+        idempotencyKey: dry_run ? undefined : await idempotencyKey("create_event", body),
+      }),
   }),
 
   defineTool({

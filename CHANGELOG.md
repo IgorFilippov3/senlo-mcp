@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0 - 2026-12-20
+
+### Added
+- **`create_event`: the agent writes down a new event.** Its name, what it means and the fields of its payload (`POST /api/v1/events`), once the user agreed to it. It shows on the user's Events page and in the automation builder before the code sends the first one. `dry_run` only checks; an event that is already described answers `CONFLICT`, as descriptions are edited in Senlo.
+
+### Changed
+- **`list_events` reads the event registry.** Each event has its `kind` (described, discovered, expected, system), description, typed fields, when the last one came, counts for 7 and 30 days, and the automations that use it. Needs a Senlo with the event registry (`@senlo/next` 0.0.77); against an older one `create_event` answers an error and `list_events` gives the old shape.
+- The server instructions tell the agent to describe an agreed new event. 24 tools; still none deletes anything.
+
 ## 0.4.3 - 2026-12-18
 
 ### Changed

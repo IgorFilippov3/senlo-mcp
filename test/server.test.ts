@@ -4,7 +4,7 @@ import { VERSION } from "../src/version.js";
 import { data, fakeSenlo } from "./fake-senlo.js";
 import { config, connect, initializeRequest } from "./harness.js";
 
-/** 23 tools (get_automation_stats and get_automation_ab_tests since 0.4.0), none of them deletes anything. */
+/** 24 tools (create_event since 0.5.0), none of them deletes anything. */
 const TOOL_NAMES = [
   "whoami",
   "get_guide",
@@ -21,6 +21,7 @@ const TOOL_NAMES = [
   "list_automations",
   "get_automation",
   "list_events",
+  "create_event",
   "create_automation",
   "update_automation",
   "set_automation_status",
@@ -113,6 +114,7 @@ describe("MCP", () => {
     const mcp = await connect(fakeSenlo().fetch);
     expect(mcp.client.getInstructions()).toBe(INSTRUCTIONS);
     expect(INSTRUCTIONS).toContain("take event names and fields from list_events");
+    expect(INSTRUCTIONS).toContain("describe a new event the user agreed to with create_event");
     expect(INSTRUCTIONS).toContain("end your answer with every assumption you made");
     expect(mcp.client.getServerVersion()).toMatchObject({ name: "senlo", version: VERSION });
     await mcp.close();

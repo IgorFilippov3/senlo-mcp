@@ -48,8 +48,17 @@ describe("automation tools", () => {
   it("list_events reads the workspace's events, and the create and update tools point at it", async () => {
     const events = {
       items: [
-        { name: "contact_added", system: true, count: 2, lastSeenAt: "2026-12-02T10:00:00.000Z", fields: [] },
-        { name: "subscription_cancel", system: false, count: 4, lastSeenAt: "2026-12-01T10:00:00.000Z", fields: ["plan"] },
+        {
+          name: "subscription_cancel",
+          kind: "described",
+          source: "server",
+          description: "A subscription was cancelled",
+          fields: [{ name: "plan", type: "string" }],
+          lastSeenAt: "2026-12-01T10:00:00.000Z",
+          last7Days: 4,
+          last30Days: null,
+          usedBy: [],
+        },
       ],
     };
     const senlo = fakeSenlo({ "GET /api/v1/events": data(events) });
@@ -60,13 +69,30 @@ describe("automation tools", () => {
     const { tools } = await mcp.client.listTools();
     const tool = (name: string) => tools.find((t) => t.name === name);
     expect(tool("list_events")?.annotations?.readOnlyHint).toBe(true);
-    expect(tool("list_events")?.description).toContain("a name not listed has never come");
+    expect(tool("list_events")?.description).toContain("a name not listed is unknown to the workspace");
     for (const name of ["create_automation", "update_automation", "create_template", "update_template"]) {
       expect(tool(name)?.description, name).toContain("warnings list what saved but is probably wrong");
     }
     expect(tool("create_automation")?.description).toContain("Name only events and fields from list_events");
     expect(tool("get_automation")?.description).toContain("Asked to review an automation, start from them.");
     expect(tool("get_template")?.description).toContain("with warnings");
+    await mcp.close();
+  });
+
+  it("create_event describes an event with a key, and only checks it on a dry run", async () => {
+    const event = { name: "trial_extended", description: "A trial got more days", fields: [{ name: "days", type: "number" }] };
+    const senlo = fakeSenlo({ "POST /api/v1/events": data({ ...event, kind: "described" }, 201) });
+    const mcp = await connect(senlo.fetch);
+    expect((await mcp.call("create_event", event)).data).toMatchObject({ name: "trial_extended", kind: "described" });
+    await mcp.call("create_event", { ...event, dry_run: true });
+
+    expect(senlo.calls.map((c) => c.body)).toEqual([event, event]);
+    expect(senlo.calls[0]!.headers["idempotency-key"]).toMatch(/^mcp-create_event-/);
+    expect(senlo.calls[1]!.query).toEqual({ dryRun: "true" });
+    expect(senlo.calls[1]!.headers["idempotency-key"]).toBeUndefined();
+
+    const { tools } = await mcp.client.listTools();
+    expect(tools.find((t) => t.name === "create_event")?.description).toContain("never for a name you made up");
     await mcp.close();
   });
 

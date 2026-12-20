@@ -26,7 +26,8 @@ A remote MCP server over Streamable HTTP, a thin layer over Senlo's API v1. It h
 | Triggers | `update_trigger` | Changes a trigger |
 | Automations | `list_automations` | Automations and their status |
 | Automations | `get_automation` | The graph and settings as an export, with warnings |
-| Automations | `list_events` | The events the workspace gets, with the fields of their payloads |
+| Automations | `list_events` | The workspace's events: what each means, its fields, when it last came, where it is used |
+| Automations | `create_event` | Describes an event your code sends or will send; `dry_run` only checks it |
 | Automations | `create_automation` | Creates a draft; `dry_run` only checks it |
 | Automations | `update_automation` | Replaces an automation's draft |
 | Automations | `set_automation_status` | Goes live or pauses |
