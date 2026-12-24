@@ -35,11 +35,15 @@ A remote MCP server over Streamable HTTP, a thin layer over Senlo's API v1. It h
 | Automations | `get_automation_stats` | How a live automation does: runs, conversions, deliveries, opens, clicks, each step |
 | Automations | `get_automation_ab_tests` | Each A/B test's variants and their results |
 | Automations | `get_automation_run` | How a test run went, step by step |
+| Segments | `list_segments` | Groups of contacts by rules, and how many are in each |
+| Segments | `get_segment` | One segment: its rules and size |
+| Segments | `create_segment` | Creates a segment; `dry_run` says how many contacts match |
 | Code | `get_send_snippet` | The code for your backend that sends a trigger or an event (which starts automations): JavaScript, Python, PHP or curl |
 
 What it deliberately can't do:
 
 - **Delete.** Remove what you don't need in Senlo yourself.
+- **See who is in a segment.** It gets counts; the people are in Senlo.
 - **Send real email to anyone.** Tests go only to members of the organization (self-hosted: the project owner). Your app sends real email with its own key.
 
 Every change an agent makes is kept as a version, marked "MCP", and can be restored in the editor's History.

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.0 - 2026-12-24
+
+### Added
+- **Segments: `list_segments`, `get_segment`, `create_segment`.** Groups of contacts by rules on their fields and on what they did. `create_segment` with `dry_run` says how many contacts match, and the agent tells the user before it creates one. Counts only, never who is in a segment. Needs a Senlo with segments in API v1 (`@senlo/next` 0.0.86); an older one answers an error.
+
+### Changed
+- The server instructions name segments and the triggers that need no event of the moment: entered or left a segment, stopped doing something. 27 tools; still none deletes anything.
+
 ## 0.5.0 - 2026-12-20
 
 ### Added

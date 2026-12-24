@@ -1,5 +1,6 @@
 import { automationTools } from "./automations.js";
 import { generalTools } from "./general.js";
+import { segmentTools } from "./segments.js";
 import { snippetTools } from "./snippet.js";
 import { templateTools } from "./templates.js";
 import { triggerTools } from "./triggers.js";
@@ -11,6 +12,7 @@ export const TOOLS: ToolDefinition[] = [
   ...templateTools,
   ...triggerTools,
   ...automationTools,
+  ...segmentTools,
   ...snippetTools,
 ];
 
