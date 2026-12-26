@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.1 - 2026-12-26
+
+### Changed
+- **`get_automation_stats` tells the agent about revenue**: what contacts paid within 7 days of a click, by currency, for the automation and each step. The agent is told what the number leaves out, not to add currencies up, not to claim that an email caused a payment, and to suggest connecting Stripe or Paddle when neither is. Needs a Senlo with revenue in API v1 (`@senlo/core` 0.0.197); an older one answers without it.
+
 ## 0.6.0 - 2026-12-24
 
 ### Added

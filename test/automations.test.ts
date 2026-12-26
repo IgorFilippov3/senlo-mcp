@@ -172,7 +172,7 @@ describe("automation tools", () => {
   });
 
   it("get_automation_stats passes the period and the channel", async () => {
-    const stats = { automationId: 3, days: 7, interval: "day", channel: "email", runs: { started: 2 }, sent: 2, steps: [], series: [] };
+    const stats = { automationId: 3, days: 7, interval: "day", channel: "email", runs: { started: 2 }, sent: 2, steps: [], series: [], revenue: { amounts: [{ currency: "USD", amount: 29.5, payments: 1 }], testMode: false, connected: true } };
     const senlo = fakeSenlo({ "GET /api/v1/automations/3/stats": data(stats) });
     const mcp = await connect(senlo.fetch);
     expect((await mcp.call("get_automation_stats", { id: 3, days: 7, channel: "email" })).data).toEqual(stats);

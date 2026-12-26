@@ -32,7 +32,7 @@ A remote MCP server over Streamable HTTP, a thin layer over Senlo's API v1. It h
 | Automations | `update_automation` | Replaces an automation's draft |
 | Automations | `set_automation_status` | Goes live or pauses |
 | Automations | `test_automation` | A test run for a member of the organization |
-| Automations | `get_automation_stats` | How a live automation does: runs, conversions, deliveries, opens, clicks, each step |
+| Automations | `get_automation_stats` | How a live automation does: runs, conversions, deliveries, opens, clicks, revenue, each step |
 | Automations | `get_automation_ab_tests` | Each A/B test's variants and their results |
 | Automations | `get_automation_run` | How a test run went, step by step |
 | Segments | `list_segments` | Groups of contacts by rules, and how many are in each |
